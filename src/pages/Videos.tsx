@@ -66,6 +66,7 @@ const Videos = () => {
   const [userLMSStatus, setUserLMSStatus] = useState<string>("active");
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [hasAutoExpanded, setHasAutoExpanded] = useState(false);
 
   // Pathway-grouped recordings for pathway students
   const {
