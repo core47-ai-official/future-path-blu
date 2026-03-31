@@ -182,6 +182,29 @@ const Videos = () => {
   const totalRecordings = modules.reduce((sum, module) => sum + module.recordings.length, 0);
   const watchedRecordings = modules.reduce((sum, module) => sum + module.watchedLessons, 0);
 
+  // Find the next unwatched recording for "Continue where you left off"
+  const nextUnwatchedRecording = useMemo(() => {
+    for (const module of modules) {
+      for (const rec of module.recordings) {
+        if (rec.isUnlocked && !rec.isWatched) return { ...rec, moduleName: module.title, moduleId: module.id };
+      }
+    }
+    return null;
+  }, [modules]);
+
+  // Auto-expand the module containing the next unwatched lesson
+  useEffect(() => {
+    if (!hasAutoExpanded && nextUnwatchedRecording && !searchQuery) {
+      setExpandedModules(new Set([nextUnwatchedRecording.moduleId]));
+      setHasAutoExpanded(true);
+      // Scroll to the module after a short delay
+      setTimeout(() => {
+        const el = document.getElementById(`module-${nextUnwatchedRecording.moduleId}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 300);
+    }
+  }, [hasAutoExpanded, nextUnwatchedRecording, searchQuery]);
+
   // Filter modules/recordings by search query
   const query = searchQuery.trim().toLowerCase();
 
@@ -193,7 +216,7 @@ const Videos = () => {
           (r: any) => r.title?.toLowerCase().includes(query)
         );
         const moduleMatches = module.title?.toLowerCase().includes(query);
-        if (moduleMatches) return module; // show full module if title matches
+        if (moduleMatches) return module;
         if (matchingRecordings.length > 0) return { ...module, recordings: matchingRecordings };
         return null;
       })
