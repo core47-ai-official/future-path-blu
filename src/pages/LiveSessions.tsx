@@ -242,7 +242,7 @@ const LiveSessions = ({ user }: LiveSessionsProps = {}) => {
       });
       
       setUpcomingSessions(upcoming);
-      setRecordedSessions(pastSessions);
+      setRecordedSessions(pastSessions.sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime()));
     } catch (error) {
       safeLogger.error('Error fetching sessions:', error);
       toast({ title: "Error", description: "Failed to load success sessions", variant: "destructive" });
