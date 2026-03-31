@@ -285,6 +285,26 @@ const Videos = () => {
           </div>
         )}
 
+        {/* Continue where you left off banner */}
+        {!showCourseGroupedView && nextUnwatchedRecording && userLMSStatus === 'active' && !query && (
+          <Card className="sticky top-2 z-10 border-primary/30 bg-primary/5 shadow-md">
+            <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <Play className="w-4 h-4 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Continue where you left off</p>
+                  <p className="text-sm font-medium truncate">{nextUnwatchedRecording.recording_title}</p>
+                </div>
+              </div>
+              <Button size="sm" onClick={() => handleWatchRecording(nextUnwatchedRecording)} className="flex-shrink-0">
+                <Play className="w-4 h-4 mr-1" />
+                Watch
+              </Button>
+            </CardContent>
+          </Card>
+        )}
         {/* COURSE-GROUPED VIEW: Show Course > Module > Recording for pathway students */}
         {showCourseGroupedView ? (
           <>
