@@ -71,9 +71,9 @@ export const RecordingRow: React.FC<RecordingRowProps> = ({
           )}
           {userLMSStatus === 'active' && !recording.isUnlocked && (
             <span className="text-orange-600 font-medium text-xs mt-1 block">
-              {recording.lockReason === 'previous_lesson_not_watched' && 'Complete previous lesson to unlock'}
-              {recording.lockReason === 'previous_assignment_not_submitted' && 'Submit previous assignment to unlock'}
-              {recording.lockReason === 'previous_assignment_not_approved' && 'Previous assignment pending approval'}
+              {recording.lockReason === 'previous_lesson_not_watched' && 'Watch the previous lesson first'}
+              {recording.lockReason === 'previous_assignment_not_submitted' && 'Submit your assignment to continue'}
+              {recording.lockReason === 'previous_assignment_not_approved' && 'Waiting for your assignment to be reviewed'}
               {recording.lockReason === 'drip_locked' && recording.dripUnlockDate &&
                 `Unlocks on ${new Date(recording.dripUnlockDate).toLocaleDateString()}`
               }

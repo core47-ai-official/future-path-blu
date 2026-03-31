@@ -21,11 +21,11 @@ interface ModuleCardProps {
 
 const getModuleColorScheme = (moduleIndex: number) => {
   const schemes = [
-    { bg: "bg-blue-50", border: "border-blue-200", accent: "text-blue-700" },
-    { bg: "bg-green-50", border: "border-green-200", accent: "text-green-700" },
-    { bg: "bg-purple-50", border: "border-purple-200", accent: "text-purple-700" },
-    { bg: "bg-orange-50", border: "border-orange-200", accent: "text-orange-700" },
-    { bg: "bg-red-50", border: "border-red-200", accent: "text-red-700" }
+    { bg: "bg-blue-500/10", border: "border-blue-500/20", accent: "text-blue-700 dark:text-blue-400" },
+    { bg: "bg-green-500/10", border: "border-green-500/20", accent: "text-green-700 dark:text-green-400" },
+    { bg: "bg-purple-500/10", border: "border-purple-500/20", accent: "text-purple-700 dark:text-purple-400" },
+    { bg: "bg-orange-500/10", border: "border-orange-500/20", accent: "text-orange-700 dark:text-orange-400" },
+    { bg: "bg-red-500/10", border: "border-red-500/20", accent: "text-red-700 dark:text-red-400" }
   ];
   return schemes[moduleIndex % schemes.length];
 };
@@ -44,23 +44,23 @@ export const ModuleCard = ({
   );
 
   return (
-    <div className={`bg-white rounded-lg shadow-sm border transition-all duration-300 ${
+    <div className={`bg-card rounded-lg shadow-sm border transition-shadow duration-200 ${
       module.locked 
-        ? 'border-gray-200 opacity-60' 
+        ? 'border-muted opacity-60' 
         : `${colorScheme.border} hover:shadow-md`
     }`}>
       <Collapsible open={isExpanded} onOpenChange={() => onToggle(module.id)}>
         <CollapsibleTrigger 
-          className={`w-full p-6 flex items-center justify-between transition-all duration-300 rounded-t-lg ${
-            module.locked ? 'cursor-not-allowed' : `hover:${colorScheme.bg}`
+          className={`w-full p-6 flex items-center justify-between transition-colors duration-200 rounded-t-lg ${
+            module.locked ? 'cursor-not-allowed' : 'hover:bg-muted/50'
           }`}
           disabled={module.locked}
         >
           <div className="flex items-center space-x-4">
-            <div className={`flex items-center justify-center w-10 h-10 rounded-lg transition-all duration-300 ${
+            <div className={`flex items-center justify-center w-10 h-10 rounded-lg ${
               module.locked 
-                ? 'bg-gray-100 text-gray-400'
-                : `${colorScheme.bg} ${colorScheme.accent} hover:scale-105`
+                ? 'bg-muted text-muted-foreground'
+                : `${colorScheme.bg} ${colorScheme.accent}`
             }`}>
               <Play className="h-5 w-5" />
             </div>
@@ -85,7 +85,7 @@ export const ModuleCard = ({
                 {module.totalLessons > 0 ? 'Track progress' : 'No lessons'}
               </div>
             </div>
-            <div className="p-2 hover:bg-white/50 rounded-full transition-all duration-300">
+            <div className="p-2 rounded-full">
               <ModuleExpansionIcon moduleIndex={index} isExpanded={isExpanded} />
             </div>
           </div>
