@@ -63,116 +63,121 @@ const getSessionStatus = (session: LiveSession) => {
 const SessionCard = ({ session, isUpcoming, userLMSStatus, hasAttended, onJoin, onWatchRecording }: SessionCardProps) => {
   const sessionStatus = getSessionStatus(session);
   const hasLink = !!session.link;
+
+  // Compact card for recorded/completed sessions
+  if (!isUpcoming) {
+    return (
+      <div className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:shadow-sm transition-shadow">
+        <div className="shrink-0 w-9 h-9 rounded-full bg-muted flex items-center justify-center">
+          <Video className="w-4 h-4 text-muted-foreground" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <h4 className="font-medium text-sm truncate">{session.title}</h4>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground mt-0.5">
+            <span className="flex items-center gap-1">
+              <Calendar className="w-3 h-3" />
+              {new Date(session.start_time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+            </span>
+            <span className="flex items-center gap-1">
+              <Users className="w-3 h-3" />
+              {session.mentor_name || 'TBA'}
+            </span>
+            {hasAttended && (
+              <span className="text-green-600 font-medium">✓ Attended</span>
+            )}
+          </div>
+        </div>
+        <Button
+          size="sm"
+          variant={hasAttended ? "ghost" : "default"}
+          onClick={() => onWatchRecording(session.title, session.link)}
+          disabled={userLMSStatus !== 'active' || !hasLink}
+          className="shrink-0 h-8 text-xs"
+        >
+          <Video className="w-3.5 h-3.5 mr-1.5" />
+          Watch
+        </Button>
+      </div>
+    );
+  }
   
   return (
-    <Card className="group hover:shadow-lg hover:-translate-y-1 transition-all duration-300 border-l-4 border-l-primary/20 hover:border-l-primary/60">
+    <Card className="hover:shadow-md transition-shadow duration-200 border-l-4 border-l-primary/20 hover:border-l-primary/60">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between">
-          <div className="space-y-2">
-            <CardTitle className="text-xl group-hover:text-primary transition-colors">
+          <div className="space-y-1">
+            <CardTitle className="text-lg">
               {session.title}
             </CardTitle>
-            <p className="text-muted-foreground leading-relaxed">{session.description}</p>
+            {session.description && (
+              <p className="text-muted-foreground text-sm leading-relaxed">{session.description}</p>
+            )}
           </div>
           <Badge variant={
-            sessionStatus.status === 'live' ? 'destructive' : 
-            sessionStatus.status === 'upcoming' ? 'default' : 
-            'secondary'
+            sessionStatus.status === 'live' ? 'destructive' : 'default'
           } className="shrink-0">
             {sessionStatus.status}
           </Badge>
         </div>
       </CardHeader>
       
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg">
-            <Calendar className="w-5 h-5 text-primary" />
-            <div>
-              <div className="font-medium text-sm">Date</div>
-              <div className="text-sm text-muted-foreground">
-                {new Date(session.start_time).toLocaleDateString('en-US', { 
-                  weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' 
-                })}
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg">
-            <Clock className="w-5 h-5 text-primary" />
-            <div>
-              <div className="font-medium text-sm">Time</div>
-              <div className="text-sm text-muted-foreground">
-                {new Date(session.start_time).toLocaleTimeString('en-US', { 
-                  hour: '2-digit', minute: '2-digit', hour12: true 
-                })}{session.end_time ? ` - ${new Date(session.end_time).toLocaleTimeString('en-US', { 
-                  hour: '2-digit', minute: '2-digit', hour12: true 
-                })}` : ''}
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg">
-            <Users className="w-5 h-5 text-primary" />
-            <div>
-              <div className="font-medium text-sm">Mentor</div>
-              <div className="text-sm text-muted-foreground">{session.mentor_name || "TBA"}</div>
-            </div>
-          </div>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <Calendar className="w-4 h-4 text-primary" />
+            {new Date(session.start_time).toLocaleDateString('en-US', { 
+              weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' 
+            })}
+          </span>
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <Clock className="w-4 h-4 text-primary" />
+            {new Date(session.start_time).toLocaleTimeString('en-US', { 
+              hour: '2-digit', minute: '2-digit', hour12: true 
+            })}{session.end_time ? ` - ${new Date(session.end_time).toLocaleTimeString('en-US', { 
+              hour: '2-digit', minute: '2-digit', hour12: true 
+            })}` : ''}
+          </span>
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <Users className="w-4 h-4 text-primary" />
+            {session.mentor_name || "TBA"}
+          </span>
         </div>
         
-        <div className="flex items-center justify-between pt-4 border-t">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between pt-3 border-t">
+          <div>
             {hasAttended && (
-              <div className="flex items-center gap-2 px-3 py-1 bg-green-50 text-green-700 rounded-full text-sm">
+              <span className="flex items-center gap-1.5 text-green-600 text-sm font-medium">
                 <CheckCircle className="w-4 h-4" />
-                <span>Attended</span>
-              </div>
+                Attended
+              </span>
             )}
           </div>
           
-          {sessionStatus.status === 'completed' && hasLink ? (
-            <Button
-              onClick={() => onWatchRecording(session.title, session.link)}
-              disabled={userLMSStatus !== 'active'}
-              variant="default"
-            >
-              {userLMSStatus !== 'active' ? (
-                'Locked - Payment Required'
-              ) : (
-                <>
-                  <Video className="w-4 h-4 mr-2" />
-                  Watch Now
-                </>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span>
+                  <Button
+                    onClick={() => onJoin(session.id, session.link)}
+                    disabled={userLMSStatus !== 'active' || !hasLink}
+                    size="sm"
+                  >
+                    {userLMSStatus !== 'active' ? (
+                      'Locked - Payment Required'
+                    ) : (
+                      <>
+                        <Calendar className="w-4 h-4 mr-1.5" />
+                        Join Now
+                      </>
+                    )}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              {!hasLink && userLMSStatus === 'active' && (
+                <TooltipContent>Link not available yet</TooltipContent>
               )}
-            </Button>
-          ) : (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>
-                    <Button
-                      onClick={() => onJoin(session.id, session.link)}
-                      disabled={userLMSStatus !== 'active' || !hasLink}
-                      variant="default"
-                    >
-                      {userLMSStatus !== 'active' ? (
-                        'Locked - Payment Required'
-                      ) : (
-                        <>
-                          <Calendar className="w-4 h-4 mr-2" />
-                          Join Now
-                        </>
-                      )}
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                {!hasLink && userLMSStatus === 'active' && (
-                  <TooltipContent>Link not available yet</TooltipContent>
-                )}
-              </Tooltip>
-            </TooltipProvider>
-          )}
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </CardContent>
     </Card>
