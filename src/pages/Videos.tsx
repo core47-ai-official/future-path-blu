@@ -16,6 +16,7 @@ import { PathwayProgressCard } from "@/components/courses/PathwayProgressCard";
 import { BatchPathwayView } from "@/components/videos/BatchPathwayView";
 import { RecordingRow } from "@/components/videos/RecordingRow";
 import { Play, BookOpen, ChevronDown, ChevronRight, Lock, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -66,6 +67,7 @@ const Videos = () => {
   const [userLMSStatus, setUserLMSStatus] = useState<string>("active");
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [hasAutoExpanded, setHasAutoExpanded] = useState(false);
 
   // Pathway-grouped recordings for pathway students
   const {
@@ -180,6 +182,29 @@ const Videos = () => {
   const totalRecordings = modules.reduce((sum, module) => sum + module.recordings.length, 0);
   const watchedRecordings = modules.reduce((sum, module) => sum + module.watchedLessons, 0);
 
+  // Find the next unwatched recording for "Continue where you left off"
+  const nextUnwatchedRecording = useMemo(() => {
+    for (const module of modules) {
+      for (const rec of module.recordings) {
+        if (rec.isUnlocked && !rec.isWatched) return { ...rec, moduleName: module.title, moduleId: module.id };
+      }
+    }
+    return null;
+  }, [modules]);
+
+  // Auto-expand the module containing the next unwatched lesson
+  useEffect(() => {
+    if (!hasAutoExpanded && nextUnwatchedRecording && !searchQuery) {
+      setExpandedModules(new Set([nextUnwatchedRecording.moduleId]));
+      setHasAutoExpanded(true);
+      // Scroll to the module after a short delay
+      setTimeout(() => {
+        const el = document.getElementById(`module-${nextUnwatchedRecording.moduleId}`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 300);
+    }
+  }, [hasAutoExpanded, nextUnwatchedRecording, searchQuery]);
+
   // Filter modules/recordings by search query
   const query = searchQuery.trim().toLowerCase();
 
@@ -191,7 +216,7 @@ const Videos = () => {
           (r: any) => r.title?.toLowerCase().includes(query)
         );
         const moduleMatches = module.title?.toLowerCase().includes(query);
-        if (moduleMatches) return module; // show full module if title matches
+        if (moduleMatches) return module;
         if (matchingRecordings.length > 0) return { ...module, recordings: matchingRecordings };
         return null;
       })
@@ -260,6 +285,26 @@ const Videos = () => {
           </div>
         )}
 
+        {/* Continue where you left off banner */}
+        {!showCourseGroupedView && nextUnwatchedRecording && userLMSStatus === 'active' && !query && (
+          <Card className="sticky top-2 z-10 border-primary/30 bg-primary/5 shadow-md">
+            <CardContent className="p-3 sm:p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <Play className="w-4 h-4 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Continue where you left off</p>
+                  <p className="text-sm font-medium truncate">{nextUnwatchedRecording.recording_title}</p>
+                </div>
+              </div>
+              <Button size="sm" onClick={() => handleWatchRecording(nextUnwatchedRecording)} className="flex-shrink-0">
+                <Play className="w-4 h-4 mr-1" />
+                Watch
+              </Button>
+            </CardContent>
+          </Card>
+        )}
         {/* COURSE-GROUPED VIEW: Show Course > Module > Recording for pathway students */}
         {showCourseGroupedView ? (
           <>
@@ -337,7 +382,7 @@ const Videos = () => {
             ) : (
               <div className="space-y-4">
                 {filteredModules.map((module) => (
-                  <Card key={module.id} className="shadow-lg border-0 bg-gradient-to-br from-card to-muted/20">
+                  <Card key={module.id} id={`module-${module.id}`} className="shadow-lg border-0 bg-gradient-to-br from-card to-muted/20">
                     <Collapsible open={effectiveExpanded.has(module.id)} onOpenChange={() => toggleModule(module.id)}>
                       <CollapsibleTrigger asChild>
                         <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors border-b">
