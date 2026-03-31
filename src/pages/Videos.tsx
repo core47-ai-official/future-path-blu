@@ -382,7 +382,7 @@ const Videos = () => {
             ) : (
               <div className="space-y-4">
                 {filteredModules.map((module) => (
-                  <Card key={module.id} className="shadow-lg border-0 bg-gradient-to-br from-card to-muted/20">
+                  <Card key={module.id} id={`module-${module.id}`} className="shadow-lg border-0 bg-gradient-to-br from-card to-muted/20">
                     <Collapsible open={effectiveExpanded.has(module.id)} onOpenChange={() => toggleModule(module.id)}>
                       <CollapsibleTrigger asChild>
                         <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors border-b">
