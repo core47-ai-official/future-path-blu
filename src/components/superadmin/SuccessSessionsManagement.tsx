@@ -1242,13 +1242,19 @@ export function SuccessSessionsManagement() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="text-sm">
-                          <div>{formatDate(session.schedule_date)}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {getDayOfWeek(session.schedule_date)} · {formatTime(session.start_time)}
-                            {session.end_time && ` – ${formatTime(session.end_time)}`}
-                          </div>
-                        </div>
+                        <span className="text-sm flex items-center gap-1.5">
+                          <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
+                          {formatDate(session.schedule_date)}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">{getDayOfWeek(session.schedule_date)}</span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                          {formatTime(session.start_time)}{session.end_time && ` – ${formatTime(session.end_time)}`}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <Badge 
