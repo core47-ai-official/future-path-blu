@@ -1167,15 +1167,13 @@ export function SuccessSessionsManagement() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/40">
-                    <TableHead className="font-semibold min-w-[200px]">Session Title</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Host</TableHead>
-                    <TableHead className="font-semibold min-w-[160px]">Pathway / Course / Batch</TableHead>
-                    <TableHead className="font-semibold min-w-[120px]">Schedule Date</TableHead>
-                    <TableHead className="font-semibold min-w-[100px]">Day</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Time</TableHead>
-                    <TableHead className="font-semibold min-w-[100px]">Status</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Actions</TableHead>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="font-medium">Session</TableHead>
+                    <TableHead className="font-medium">Host</TableHead>
+                    <TableHead className="font-medium">Course / Batch</TableHead>
+                    <TableHead className="font-medium">Schedule</TableHead>
+                    <TableHead className="font-medium">Status</TableHead>
+                    <TableHead className="font-medium text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
