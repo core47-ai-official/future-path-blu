@@ -1172,9 +1172,7 @@ export function SuccessSessionsManagement() {
                     <TableHead className="font-semibold min-w-[200px]">Session Title</TableHead>
                     <TableHead className="font-semibold min-w-[140px]">Host</TableHead>
                     <TableHead className="font-semibold min-w-[160px]">Pathway / Course / Batch</TableHead>
-                    <TableHead className="font-semibold min-w-[120px]">Schedule Date</TableHead>
-                    <TableHead className="font-semibold min-w-[100px]">Day</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Time</TableHead>
+                    <TableHead className="font-semibold min-w-[180px]">Schedule</TableHead>
                     <TableHead className="font-semibold min-w-[100px]">Status</TableHead>
                     <TableHead className="font-semibold min-w-[140px]">Actions</TableHead>
                   </TableRow>
