@@ -1280,13 +1280,6 @@ export function SuccessSessionsManagement() {
                           </Button>
                         </div>
                       </TableCell>
-                            className="hover-scale hover:bg-red-50 hover:border-red-300"
-                            title="Delete session"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
