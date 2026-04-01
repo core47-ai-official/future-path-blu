@@ -1252,65 +1252,34 @@ export function SuccessSessionsManagement() {
                           {session.status || 'Unknown'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="min-w-[180px]">
-                        <div className="flex space-x-2">
+                      <TableCell>
+                        <div className="flex justify-end gap-1">
                           {session.status === 'draft' && (
                             <Button
                               variant="default"
                               size="sm"
                               onClick={() => handlePublish(session)}
                               disabled={!session.link || !session.start_time || publishing === session.id}
-                              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white"
                               title={!session.link || !session.start_time ? "Add Zoom link & start time first" : "Publish & notify students"}
+                              className="h-7 text-xs"
                             >
-                              <Send className="w-4 h-4 mr-1" />
-                              {publishing === session.id ? 'Publishing...' : 'Publish'}
+                              <Send className="w-3 h-3 mr-1" />
+                              {publishing === session.id ? '...' : 'Publish'}
                             </Button>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              if (session.link) {
-                                window.open(session.link, '_blank');
-                              } else {
-                                toast({
-                                  title: "No Link",
-                                  description: "No session link available",
-                                  variant: "destructive"
-                                });
-                              }
-                            }}
-                            className="hover-scale hover:bg-blue-50 hover:border-blue-300"
-                            disabled={!session.link}
-                            title="Open session link"
-                          >
-                            <LinkIcon className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenDialog(session)}
-                            className="hover-scale hover:bg-green-50 hover:border-green-300"
-                            title="Edit session"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          {session.course_id && pathwayCourses.some(pc => pc.course_id === session.course_id) && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleToggleShared(session)}
-                              className={`hover-scale ${session.pathway_id ? 'hover:bg-blue-50 hover:border-blue-300' : 'hover:bg-purple-50 hover:border-purple-300'}`}
-                              title={session.pathway_id ? 'Make shared across pathways' : 'Separate per pathway'}
-                            >
-                              {session.pathway_id ? <LinkIcon className="w-4 h-4" /> : <Users2 className="w-4 h-4" />}
+                          {session.link && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => window.open(session.link, '_blank')} title="Open link">
+                              <LinkIcon className="w-3.5 h-3.5" />
                             </Button>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDelete(session.id)}
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOpenDialog(session)} title="Edit">
+                            <Edit className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(session.id)} title="Delete">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
                             className="hover-scale hover:bg-red-50 hover:border-red-300"
                             title="Delete session"
                           >
