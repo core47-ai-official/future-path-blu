@@ -727,6 +727,7 @@ export function SuccessSessionsManagement() {
           <DialogTrigger asChild>
             <Button 
               onClick={() => handleOpenDialog()}
+              className="bg-red-500 hover:bg-red-600 text-white"
             >
               <Plus className="w-4 h-4 mr-2" />
               Schedule Session
