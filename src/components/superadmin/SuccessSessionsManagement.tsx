@@ -1504,13 +1504,13 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
   // Always show the section, even if empty
 
   return (
-    <Card className="border bg-card">
+    <Card className="border border-amber-200/50 dark:border-amber-500/20 bg-amber-50/30 dark:bg-amber-500/5">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center text-lg">
-            <CalendarDays className="w-5 h-5 mr-2 text-amber-500" />
-            Upcoming — Next 7 Days
-            <Badge variant="secondary" className="ml-2 bg-amber-500/15 text-amber-700 dark:text-amber-400">{deduped.length}</Badge>
+            <CalendarDays className="w-5 h-5 mr-2 text-amber-600 dark:text-amber-400" />
+            Upcoming Live Classes — Next 7 Days
+            <Badge className="ml-2 bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 border-0">{deduped.length}</Badge>
           </CardTitle>
           <div className="flex items-center gap-2">
             {filterOptions.length > 0 && (
