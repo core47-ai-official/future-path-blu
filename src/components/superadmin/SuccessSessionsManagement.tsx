@@ -1043,8 +1043,8 @@ export function SuccessSessionsManagement() {
       <Card className="border bg-card">
         <CardHeader className="border-b pb-4 space-y-3">
           <CardTitle className="flex items-center text-lg">
-            <Video className="w-5 h-5 mr-2 text-primary" />
-            All Sessions
+            <Video className="w-5 h-5 mr-2 text-red-500" />
+            All Success Sessions
           </CardTitle>
 
           {/* Filter Row */}
