@@ -717,16 +717,17 @@ export function SuccessSessionsManagement() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
-            Success Sessions
+          <h2 className="text-2xl font-bold bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 bg-clip-text text-transparent">
+            Success Sessions Management
           </h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">Schedule and manage live sessions</p>
+          <p className="text-muted-foreground mt-0.5 text-sm">Manage scheduled success sessions and their status</p>
         </div>
         
         <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) handleCloseDialog(); else setDialogOpen(true); }}>
           <DialogTrigger asChild>
             <Button 
               onClick={() => handleOpenDialog()}
+              className="bg-red-500 hover:bg-red-600 text-white"
             >
               <Plus className="w-4 h-4 mr-2" />
               Schedule Session
@@ -1042,8 +1043,8 @@ export function SuccessSessionsManagement() {
       <Card className="border bg-card">
         <CardHeader className="border-b pb-4 space-y-3">
           <CardTitle className="flex items-center text-lg">
-            <Video className="w-5 h-5 mr-2 text-primary" />
-            All Sessions
+            <Video className="w-5 h-5 mr-2 text-red-500" />
+            All Success Sessions
           </CardTitle>
 
           {/* Filter Row */}
@@ -1167,11 +1168,13 @@ export function SuccessSessionsManagement() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/30">
-                    <TableHead className="font-medium">Session</TableHead>
+                  <TableRow className="bg-amber-50/60 dark:bg-amber-500/5">
+                    <TableHead className="font-medium">Session Title</TableHead>
                     <TableHead className="font-medium">Host</TableHead>
-                    <TableHead className="font-medium">Course / Batch</TableHead>
-                    <TableHead className="font-medium">Schedule</TableHead>
+                    <TableHead className="font-medium">Pathway / Course / Batch</TableHead>
+                    <TableHead className="font-medium">Schedule Date</TableHead>
+                    <TableHead className="font-medium">Day</TableHead>
+                    <TableHead className="font-medium">Time</TableHead>
                     <TableHead className="font-medium">Status</TableHead>
                     <TableHead className="font-medium text-right">Actions</TableHead>
                   </TableRow>
@@ -1193,7 +1196,10 @@ export function SuccessSessionsManagement() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <span className="text-sm">{session.mentor_name || 'TBD'}</span>
+                        <span className="text-sm flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-muted-foreground" />
+                          {session.mentor_name || 'TBD'}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-0.5">
@@ -1236,13 +1242,19 @@ export function SuccessSessionsManagement() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="text-sm">
-                          <div>{formatDate(session.schedule_date)}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {getDayOfWeek(session.schedule_date)} · {formatTime(session.start_time)}
-                            {session.end_time && ` – ${formatTime(session.end_time)}`}
-                          </div>
-                        </div>
+                        <span className="text-sm flex items-center gap-1.5">
+                          <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
+                          {formatDate(session.schedule_date)}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">{getDayOfWeek(session.schedule_date)}</span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                          {formatTime(session.start_time)}{session.end_time && ` – ${formatTime(session.end_time)}`}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <Badge 
@@ -1492,13 +1504,13 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
   // Always show the section, even if empty
 
   return (
-    <Card className="border bg-card">
+    <Card className="border border-amber-200/50 dark:border-amber-500/20 bg-amber-50/30 dark:bg-amber-500/5">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center text-lg">
-            <CalendarDays className="w-5 h-5 mr-2 text-amber-500" />
-            Upcoming — Next 7 Days
-            <Badge variant="secondary" className="ml-2 bg-amber-500/15 text-amber-700 dark:text-amber-400">{deduped.length}</Badge>
+            <CalendarDays className="w-5 h-5 mr-2 text-amber-600 dark:text-amber-400" />
+            Upcoming Live Classes — Next 7 Days
+            <Badge className="ml-2 bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 border-0">{deduped.length}</Badge>
           </CardTitle>
           <div className="flex items-center gap-2">
             {filterOptions.length > 0 && (
