@@ -1595,8 +1595,8 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
                     </div>
                   </div>
                   {missing && (
-                    <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-700 shrink-0">
-                      Needs Zoom Details
+                    <Badge variant="outline" className="text-[10px] border-yellow-500/30 text-yellow-600 dark:text-yellow-400 shrink-0">
+                      Needs Setup
                     </Badge>
                   )}
                   {session.status === 'draft' && (
