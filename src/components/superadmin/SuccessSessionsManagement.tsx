@@ -1172,9 +1172,7 @@ export function SuccessSessionsManagement() {
                     <TableHead className="font-semibold min-w-[200px]">Session Title</TableHead>
                     <TableHead className="font-semibold min-w-[140px]">Host</TableHead>
                     <TableHead className="font-semibold min-w-[160px]">Pathway / Course / Batch</TableHead>
-                    <TableHead className="font-semibold min-w-[120px]">Schedule Date</TableHead>
-                    <TableHead className="font-semibold min-w-[100px]">Day</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Time</TableHead>
+                    <TableHead className="font-semibold min-w-[180px]">Schedule</TableHead>
                     <TableHead className="font-semibold min-w-[100px]">Status</TableHead>
                     <TableHead className="font-semibold min-w-[140px]">Actions</TableHead>
                   </TableRow>
@@ -1246,24 +1244,19 @@ export function SuccessSessionsManagement() {
                           })()}
                         </div>
                       </TableCell>
-                      <TableCell className="min-w-[120px]">
-                        <div className="flex items-center">
-                          <CalendarIcon className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="whitespace-nowrap">{formatDate(session.schedule_date)}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="min-w-[100px]">
-                        <Badge variant="outline" className="whitespace-nowrap">
-                          {getDayOfWeek(session.schedule_date)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="min-w-[140px]">
-                        <div className="flex items-center">
-                          <Clock className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="whitespace-nowrap">{formatTime(session.start_time)}</span>
-                          {session.end_time && (
-                            <span className="text-muted-foreground ml-1 whitespace-nowrap">- {formatTime(session.end_time)}</span>
-                          )}
+                      <TableCell className="min-w-[180px]">
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                            <span className="text-sm font-medium whitespace-nowrap">{formatDate(session.schedule_date)}</span>
+                            <span className="text-xs text-muted-foreground">({getDayOfWeek(session.schedule_date)})</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Clock className="w-3 h-3 flex-shrink-0" />
+                            <span className="whitespace-nowrap">
+                              {formatTime(session.start_time)}{session.end_time ? ` – ${formatTime(session.end_time)}` : ''}
+                            </span>
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell className="min-w-[100px]">
