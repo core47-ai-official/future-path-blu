@@ -656,47 +656,39 @@ export function CourseManagement({ readOnly = false }: { readOnly?: boolean } = 
         <div className="space-y-2">
           {courses.map((course, index) => (
             <Card key={course.id} className="overflow-hidden">
-              <div className="flex items-center gap-4 p-4">
-                {/* Order number */}
+              <div className="flex items-center gap-3 p-3">
                 <span className="text-sm font-medium text-muted-foreground w-5 text-center shrink-0">
                   {course.sequence_order || index + 1}
                 </span>
 
-                {/* Thumbnail */}
                 {course.thumbnail_url ? (
                   <img 
                     src={course.thumbnail_url} 
                     alt={course.title}
-                    className="w-12 h-12 rounded-lg object-cover shrink-0"
+                    className="w-10 h-10 rounded-lg object-cover shrink-0"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <BookOpen className="w-5 h-5 text-primary" />
+                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4 text-primary" />
                   </div>
                 )}
 
-                {/* Title & Description */}
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold truncate">{course.title}</p>
-                  {course.description && (
-                    <p className="text-xs text-muted-foreground truncate">{course.description}</p>
-                  )}
+                  <p className="font-semibold text-sm truncate">{course.title}</p>
                 </div>
 
-                {/* Stats - hidden on small screens */}
-                <div className="hidden md:flex items-center gap-4 shrink-0">
-                  <div className="text-center px-3">
+                <div className="hidden md:flex items-center shrink-0">
+                  <div className="text-center w-16">
                     <p className="text-sm font-semibold">{course.module_count || 0}</p>
                     <p className="text-[11px] text-muted-foreground">Modules</p>
                   </div>
-                  <div className="text-center px-3">
+                  <div className="text-center w-16">
                     <p className="text-sm font-semibold">{course.enrollment_count || 0}</p>
                     <p className="text-[11px] text-muted-foreground">Students</p>
                   </div>
                 </div>
 
-                {/* Mentor badges */}
-                <div className="hidden lg:flex items-center gap-1 shrink-0 max-w-[180px]">
+                <div className="hidden lg:flex items-center gap-1 shrink-0 w-[140px]">
                   {course.mentors && course.mentors.length > 0 ? (
                     course.mentors.slice(0, 2).map((assignment) => {
                       const mentor = mentors.find(m => m.id === assignment.mentor_id);
@@ -729,9 +721,11 @@ export function CourseManagement({ readOnly = false }: { readOnly?: boolean } = 
                   )}
                 </div>
 
-                {/* Status badges */}
-                <div className="hidden sm:flex items-center gap-1.5 shrink-0">
-                  <Badge variant={course.is_active ? "default" : "secondary"} className="text-[11px]">
+                <div className="flex items-center gap-1.5 shrink-0 w-[140px] justify-end">
+                  <Badge 
+                    variant={course.is_active ? "default" : "secondary"} 
+                    className={`text-[11px] ${course.is_active ? 'bg-green-600 hover:bg-green-600/80 text-white border-transparent' : ''}`}
+                  >
                     {course.is_active ? 'Active' : 'Inactive'}
                   </Badge>
                   <Badge variant={course.is_published ? "default" : "outline"} className="text-[11px]">
@@ -739,7 +733,6 @@ export function CourseManagement({ readOnly = false }: { readOnly?: boolean } = 
                   </Badge>
                 </div>
 
-                {/* Actions */}
                 {!readOnly && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
