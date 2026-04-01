@@ -735,8 +735,8 @@ export function SuccessSessionsManagement() {
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" onPointerDownOutside={(e) => { if (submitSuccess) e.preventDefault(); }}>
             {submitSuccess ? (
               <div className="flex flex-col items-center justify-center py-16 gap-4">
-                <div className="w-16 h-16 rounded-full bg-green-500/15 flex items-center justify-center">
-                  <Check className="w-8 h-8 text-green-600 dark:text-green-400" />
+                <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center">
+                   <Check className="w-8 h-8 text-green-500" />
                 </div>
                 <p className="text-lg font-semibold text-foreground">
                   {editingSession ? 'Session Updated!' : 'Session Scheduled!'}
