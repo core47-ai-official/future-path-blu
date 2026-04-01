@@ -263,15 +263,15 @@ export function SuccessSessionsManagement() {
   const getStatusColor = (status: string) => {
     switch (status?.toLowerCase()) {
       case 'draft':
-        return 'bg-yellow-100 text-yellow-800';
+        return 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-400';
       case 'upcoming':
-        return 'bg-blue-100 text-blue-800';
+        return 'bg-blue-500/15 text-blue-700 dark:text-blue-400';
       case 'completed':
-        return 'bg-green-100 text-green-800';
+        return 'bg-green-500/15 text-green-700 dark:text-green-400';
       case 'cancelled':
-        return 'bg-red-100 text-red-800';
+        return 'bg-red-500/15 text-red-700 dark:text-red-400';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-muted text-muted-foreground';
     }
   };
 
@@ -714,20 +714,19 @@ export function SuccessSessionsManagement() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <div className="animate-fade-in">
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-orange-600 bg-clip-text text-transparent">
-            Success Sessions Management
+        <div>
+          <h2 className="text-2xl font-bold text-foreground">
+            Success Sessions
           </h2>
-          <p className="text-muted-foreground mt-1 text-lg">Manage scheduled success sessions and their status</p>
+          <p className="text-muted-foreground mt-0.5 text-sm">Schedule and manage live sessions</p>
         </div>
         
         <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) handleCloseDialog(); else setDialogOpen(true); }}>
           <DialogTrigger asChild>
             <Button 
               onClick={() => handleOpenDialog()}
-              className="hover-scale bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600"
             >
               <Plus className="w-4 h-4 mr-2" />
               Schedule Session
@@ -735,9 +734,9 @@ export function SuccessSessionsManagement() {
           </DialogTrigger>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" onPointerDownOutside={(e) => { if (submitSuccess) e.preventDefault(); }}>
             {submitSuccess ? (
-              <div className="flex flex-col items-center justify-center py-16 gap-4 animate-fade-in">
-                <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
-                  <Check className="w-8 h-8 text-green-600" />
+              <div className="flex flex-col items-center justify-center py-16 gap-4">
+                <div className="w-16 h-16 rounded-full bg-green-500/15 flex items-center justify-center">
+                  <Check className="w-8 h-8 text-green-600 dark:text-green-400" />
                 </div>
                 <p className="text-lg font-semibold text-foreground">
                   {editingSession ? 'Session Updated!' : 'Session Scheduled!'}
@@ -1018,7 +1017,7 @@ export function SuccessSessionsManagement() {
                 <Button type="button" variant="outline" onClick={handleCloseDialog}>
                   Cancel
                 </Button>
-                <Button type="submit" className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600">
+                <Button type="submit">
                   {editingSession ? 'Update Session' : 'Schedule Session'}
                 </Button>
               </div>
@@ -1040,11 +1039,11 @@ export function SuccessSessionsManagement() {
         onEdit={handleOpenDialog}
       />
 
-      <Card className="shadow-lg border-0 bg-gradient-to-br from-white to-gray-50 animate-fade-in">
-        <CardHeader className="bg-gradient-to-r from-orange-50 to-red-50 border-b space-y-3">
-          <CardTitle className="flex items-center text-xl">
-            <Video className="w-6 h-6 mr-3 text-orange-600" />
-            All Success Sessions
+      <Card className="border bg-card">
+        <CardHeader className="border-b pb-4 space-y-3">
+          <CardTitle className="flex items-center text-lg">
+            <Video className="w-5 h-5 mr-2 text-muted-foreground" />
+            All Sessions
           </CardTitle>
 
           {/* Filter Row */}
@@ -1158,52 +1157,46 @@ export function SuccessSessionsManagement() {
               return true;
             });
             if (filtered.length === 0) return (
-              <div className="text-center py-16 animate-fade-in">
-                <Video className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-muted-foreground mb-2">No sessions found</h3>
-                <p className="text-muted-foreground">{sessions.length > 0 ? 'Try adjusting your filters' : 'Schedule your first success session to get started'}</p>
+              <div className="text-center py-12">
+                <Video className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
+                <h3 className="text-sm font-medium text-muted-foreground mb-1">No sessions found</h3>
+                <p className="text-xs text-muted-foreground/70">{sessions.length > 0 ? 'Try adjusting your filters' : 'Schedule your first session to get started'}</p>
               </div>
             );
             return (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/40">
-                    <TableHead className="font-semibold min-w-[200px]">Session Title</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Host</TableHead>
-                    <TableHead className="font-semibold min-w-[160px]">Pathway / Course / Batch</TableHead>
-                    <TableHead className="font-semibold min-w-[120px]">Schedule Date</TableHead>
-                    <TableHead className="font-semibold min-w-[100px]">Day</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Time</TableHead>
-                    <TableHead className="font-semibold min-w-[100px]">Status</TableHead>
-                    <TableHead className="font-semibold min-w-[140px]">Actions</TableHead>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="font-medium">Session</TableHead>
+                    <TableHead className="font-medium">Host</TableHead>
+                    <TableHead className="font-medium">Course / Batch</TableHead>
+                    <TableHead className="font-medium">Schedule</TableHead>
+                    <TableHead className="font-medium">Status</TableHead>
+                    <TableHead className="font-medium text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((session, index) => (
+                  {filtered.map((session) => (
                     <TableRow 
                       key={session.id} 
-                      className="hover:bg-gray-50 transition-colors animate-fade-in"
-                      style={{ animationDelay: `${index * 100}ms` }}
+                      className="hover:bg-muted/30 transition-colors"
                     >
-                      <TableCell className="font-medium min-w-[200px]">
-                        <div className="font-semibold truncate max-w-[180px]" title={session.title}>
+                      <TableCell>
+                        <div className="font-medium text-sm truncate max-w-[220px]" title={session.title}>
                           {session.title}
                         </div>
                         {session.description && (
-                          <div className="text-sm text-muted-foreground mt-1 truncate max-w-[180px]" title={session.description}>
+                          <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-[220px]" title={session.description}>
                             {session.description}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="min-w-[140px]">
-                        <div className="flex items-center">
-                          <User className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="font-medium truncate">{session.mentor_name || 'TBD'}</span>
-                        </div>
+                      <TableCell>
+                        <span className="text-sm">{session.mentor_name || 'TBD'}</span>
                       </TableCell>
-                      <TableCell className="min-w-[160px]">
-                        <div className="flex flex-col gap-1">
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
                           {(() => {
                             const pathwayName = session.pathway_id 
                               ? pathways.find(p => p.id === session.pathway_id)?.name
@@ -1212,13 +1205,9 @@ export function SuccessSessionsManagement() {
                               <Badge variant="secondary" className="text-[10px] w-fit">
                                 🎯 {pathwayName}
                               </Badge>
-                            ) : !session.pathway_id && session.course_id && pathwayCourses.filter(pc => pc.course_id === session.course_id).length > 0 ? (
-                              <Badge variant="outline" className="text-[10px] w-fit border-primary/30 text-primary">
-                                🔗 Shared
-                              </Badge>
                             ) : null;
                           })()}
-                          <span className="truncate text-sm font-medium">
+                          <span className="text-sm">
                             {courses.find(c => c.id === session.course_id)?.title || 'All Courses'}
                           </span>
                           {(() => {
@@ -1232,12 +1221,12 @@ export function SuccessSessionsManagement() {
                               sessionBatchIds = [session.batch_id];
                             }
                             if (sessionBatchIds.length === 0) {
-                              return <Badge variant="outline" className="text-xs w-fit">All Batches</Badge>;
+                              return <span className="text-xs text-muted-foreground">All Batches</span>;
                             }
                             return (
                               <div className="flex flex-wrap gap-0.5">
                                 {sessionBatchIds.map(bid => (
-                                  <Badge key={bid} variant="outline" className="text-xs w-fit">
+                                  <Badge key={bid} variant="outline" className="text-[10px]">
                                     {batches.find(b => b.id === bid)?.name || bid}
                                   </Badge>
                                 ))}
@@ -1246,97 +1235,48 @@ export function SuccessSessionsManagement() {
                           })()}
                         </div>
                       </TableCell>
-                      <TableCell className="min-w-[120px]">
-                        <div className="flex items-center">
-                          <CalendarIcon className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="whitespace-nowrap">{formatDate(session.schedule_date)}</span>
+                      <TableCell>
+                        <div className="text-sm">
+                          <div>{formatDate(session.schedule_date)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {getDayOfWeek(session.schedule_date)} · {formatTime(session.start_time)}
+                            {session.end_time && ` – ${formatTime(session.end_time)}`}
+                          </div>
                         </div>
                       </TableCell>
-                      <TableCell className="min-w-[100px]">
-                        <Badge variant="outline" className="whitespace-nowrap">
-                          {getDayOfWeek(session.schedule_date)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="min-w-[140px]">
-                        <div className="flex items-center">
-                          <Clock className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="whitespace-nowrap">{formatTime(session.start_time)}</span>
-                          {session.end_time && (
-                            <span className="text-muted-foreground ml-1 whitespace-nowrap">- {formatTime(session.end_time)}</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="min-w-[100px]">
+                      <TableCell>
                         <Badge 
                           variant="secondary"
-                          className={`${getStatusColor(session.status)} capitalize whitespace-nowrap`}
+                          className={`${getStatusColor(session.status)} capitalize text-xs`}
                         >
                           {session.status || 'Unknown'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="min-w-[180px]">
-                        <div className="flex space-x-2">
+                      <TableCell>
+                        <div className="flex justify-end gap-1">
                           {session.status === 'draft' && (
                             <Button
                               variant="default"
                               size="sm"
                               onClick={() => handlePublish(session)}
                               disabled={!session.link || !session.start_time || publishing === session.id}
-                              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white"
                               title={!session.link || !session.start_time ? "Add Zoom link & start time first" : "Publish & notify students"}
+                              className="h-7 text-xs"
                             >
-                              <Send className="w-4 h-4 mr-1" />
-                              {publishing === session.id ? 'Publishing...' : 'Publish'}
+                              <Send className="w-3 h-3 mr-1" />
+                              {publishing === session.id ? '...' : 'Publish'}
                             </Button>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              if (session.link) {
-                                window.open(session.link, '_blank');
-                              } else {
-                                toast({
-                                  title: "No Link",
-                                  description: "No session link available",
-                                  variant: "destructive"
-                                });
-                              }
-                            }}
-                            className="hover-scale hover:bg-blue-50 hover:border-blue-300"
-                            disabled={!session.link}
-                            title="Open session link"
-                          >
-                            <LinkIcon className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenDialog(session)}
-                            className="hover-scale hover:bg-green-50 hover:border-green-300"
-                            title="Edit session"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          {session.course_id && pathwayCourses.some(pc => pc.course_id === session.course_id) && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleToggleShared(session)}
-                              className={`hover-scale ${session.pathway_id ? 'hover:bg-blue-50 hover:border-blue-300' : 'hover:bg-purple-50 hover:border-purple-300'}`}
-                              title={session.pathway_id ? 'Make shared across pathways' : 'Separate per pathway'}
-                            >
-                              {session.pathway_id ? <LinkIcon className="w-4 h-4" /> : <Users2 className="w-4 h-4" />}
+                          {session.link && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => window.open(session.link, '_blank')} title="Open link">
+                              <LinkIcon className="w-3.5 h-3.5" />
                             </Button>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDelete(session.id)}
-                            className="hover-scale hover:bg-red-50 hover:border-red-300"
-                            title="Delete session"
-                          >
-                            <Trash2 className="w-4 h-4" />
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOpenDialog(session)} title="Edit">
+                            <Edit className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(session.id)} title="Delete">
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       </TableCell>
@@ -1552,12 +1492,12 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
   // Always show the section, even if empty
 
   return (
-    <Card className="shadow-lg border-0 bg-gradient-to-br from-amber-50 to-orange-50 animate-fade-in">
+    <Card className="border bg-card">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center text-lg">
-            <CalendarDays className="w-5 h-5 mr-2 text-amber-600" />
-            Upcoming Live Classes — Next 7 Days
+            <CalendarDays className="w-5 h-5 mr-2 text-muted-foreground" />
+            Upcoming — Next 7 Days
             <Badge variant="secondary" className="ml-2">{deduped.length}</Badge>
           </CardTitle>
           <div className="flex items-center gap-2">
@@ -1625,8 +1565,8 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
               return (
                 <div
                   key={`${session.id}-${idx}`}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:bg-background/80 ${
-                    missing ? 'border-amber-300 bg-amber-50/50' : 'border-green-300 bg-green-50/50'
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:bg-muted/50 ${
+                    missing ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-border'
                   }`}
                   onClick={() => onEdit(session)}
                 >
@@ -1648,12 +1588,12 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
                     </div>
                   </div>
                   {missing && (
-                    <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-700 shrink-0">
-                      Needs Zoom Details
+                    <Badge variant="outline" className="text-[10px] border-yellow-500/30 text-yellow-600 dark:text-yellow-400 shrink-0">
+                      Needs Setup
                     </Badge>
                   )}
                   {session.status === 'draft' && (
-                    <Badge variant="outline" className="text-[10px] border-yellow-400 text-yellow-700 shrink-0">
+                    <Badge variant="outline" className="text-[10px] border-yellow-500/30 text-yellow-600 dark:text-yellow-400 shrink-0">
                       Draft
                     </Badge>
                   )}
