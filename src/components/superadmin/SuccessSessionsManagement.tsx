@@ -717,10 +717,10 @@ export function SuccessSessionsManagement() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
-            Success Sessions
+          <h2 className="text-2xl font-bold bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 bg-clip-text text-transparent">
+            Success Sessions Management
           </h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">Schedule and manage live sessions</p>
+          <p className="text-muted-foreground mt-0.5 text-sm">Manage scheduled success sessions and their status</p>
         </div>
         
         <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) handleCloseDialog(); else setDialogOpen(true); }}>
