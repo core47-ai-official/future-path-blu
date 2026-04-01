@@ -1157,10 +1157,10 @@ export function SuccessSessionsManagement() {
               return true;
             });
             if (filtered.length === 0) return (
-              <div className="text-center py-16 animate-fade-in">
-                <Video className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-muted-foreground mb-2">No sessions found</h3>
-                <p className="text-muted-foreground">{sessions.length > 0 ? 'Try adjusting your filters' : 'Schedule your first success session to get started'}</p>
+              <div className="text-center py-12">
+                <Video className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
+                <h3 className="text-sm font-medium text-muted-foreground mb-1">No sessions found</h3>
+                <p className="text-xs text-muted-foreground/70">{sessions.length > 0 ? 'Try adjusting your filters' : 'Schedule your first session to get started'}</p>
               </div>
             );
             return (
