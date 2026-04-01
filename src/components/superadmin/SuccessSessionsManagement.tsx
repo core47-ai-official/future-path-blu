@@ -717,7 +717,7 @@ export function SuccessSessionsManagement() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold text-foreground">
+          <h2 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
             Success Sessions
           </h2>
           <p className="text-muted-foreground mt-0.5 text-sm">Schedule and manage live sessions</p>
