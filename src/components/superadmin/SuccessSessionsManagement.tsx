@@ -1550,7 +1550,7 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
       <CardContent className="pt-0">
         {deduped.length === 0 ? (
           <div className="text-center py-8">
-            <CalendarDays className="w-10 h-10 mx-auto mb-2 text-muted-foreground/40" />
+            <CalendarDays className="w-10 h-10 mx-auto mb-2 text-amber-400/40" />
             <p className="text-sm text-muted-foreground">No live classes scheduled in the next 7 days</p>
             <p className="text-xs text-muted-foreground/60 mt-1">Sessions will appear here based on course timelines and batch start dates</p>
           </div>
