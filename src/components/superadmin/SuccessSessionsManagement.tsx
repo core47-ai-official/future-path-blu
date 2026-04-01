@@ -1572,8 +1572,8 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
               return (
                 <div
                   key={`${session.id}-${idx}`}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:bg-background/80 ${
-                    missing ? 'border-amber-300 bg-amber-50/50' : 'border-green-300 bg-green-50/50'
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer transition-colors hover:bg-muted/50 ${
+                    missing ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-border'
                   }`}
                   onClick={() => onEdit(session)}
                 >
