@@ -1196,7 +1196,10 @@ export function SuccessSessionsManagement() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <span className="text-sm">{session.mentor_name || 'TBD'}</span>
+                        <span className="text-sm flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-muted-foreground" />
+                          {session.mentor_name || 'TBD'}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-0.5">
