@@ -1177,30 +1177,26 @@ export function SuccessSessionsManagement() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((session, index) => (
+                  {filtered.map((session) => (
                     <TableRow 
                       key={session.id} 
-                      className="hover:bg-gray-50 transition-colors animate-fade-in"
-                      style={{ animationDelay: `${index * 100}ms` }}
+                      className="hover:bg-muted/30 transition-colors"
                     >
-                      <TableCell className="font-medium min-w-[200px]">
-                        <div className="font-semibold truncate max-w-[180px]" title={session.title}>
+                      <TableCell>
+                        <div className="font-medium text-sm truncate max-w-[220px]" title={session.title}>
                           {session.title}
                         </div>
                         {session.description && (
-                          <div className="text-sm text-muted-foreground mt-1 truncate max-w-[180px]" title={session.description}>
+                          <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-[220px]" title={session.description}>
                             {session.description}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="min-w-[140px]">
-                        <div className="flex items-center">
-                          <User className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="font-medium truncate">{session.mentor_name || 'TBD'}</span>
-                        </div>
+                      <TableCell>
+                        <span className="text-sm">{session.mentor_name || 'TBD'}</span>
                       </TableCell>
-                      <TableCell className="min-w-[160px]">
-                        <div className="flex flex-col gap-1">
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
                           {(() => {
                             const pathwayName = session.pathway_id 
                               ? pathways.find(p => p.id === session.pathway_id)?.name
@@ -1209,13 +1205,9 @@ export function SuccessSessionsManagement() {
                               <Badge variant="secondary" className="text-[10px] w-fit">
                                 🎯 {pathwayName}
                               </Badge>
-                            ) : !session.pathway_id && session.course_id && pathwayCourses.filter(pc => pc.course_id === session.course_id).length > 0 ? (
-                              <Badge variant="outline" className="text-[10px] w-fit border-primary/30 text-primary">
-                                🔗 Shared
-                              </Badge>
                             ) : null;
                           })()}
-                          <span className="truncate text-sm font-medium">
+                          <span className="text-sm">
                             {courses.find(c => c.id === session.course_id)?.title || 'All Courses'}
                           </span>
                           {(() => {
@@ -1229,12 +1221,12 @@ export function SuccessSessionsManagement() {
                               sessionBatchIds = [session.batch_id];
                             }
                             if (sessionBatchIds.length === 0) {
-                              return <Badge variant="outline" className="text-xs w-fit">All Batches</Badge>;
+                              return <span className="text-xs text-muted-foreground">All Batches</span>;
                             }
                             return (
                               <div className="flex flex-wrap gap-0.5">
                                 {sessionBatchIds.map(bid => (
-                                  <Badge key={bid} variant="outline" className="text-xs w-fit">
+                                  <Badge key={bid} variant="outline" className="text-[10px]">
                                     {batches.find(b => b.id === bid)?.name || bid}
                                   </Badge>
                                 ))}
@@ -1243,30 +1235,19 @@ export function SuccessSessionsManagement() {
                           })()}
                         </div>
                       </TableCell>
-                      <TableCell className="min-w-[120px]">
-                        <div className="flex items-center">
-                          <CalendarIcon className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="whitespace-nowrap">{formatDate(session.schedule_date)}</span>
+                      <TableCell>
+                        <div className="text-sm">
+                          <div>{formatDate(session.schedule_date)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {getDayOfWeek(session.schedule_date)} · {formatTime(session.start_time)}
+                            {session.end_time && ` – ${formatTime(session.end_time)}`}
+                          </div>
                         </div>
                       </TableCell>
-                      <TableCell className="min-w-[100px]">
-                        <Badge variant="outline" className="whitespace-nowrap">
-                          {getDayOfWeek(session.schedule_date)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="min-w-[140px]">
-                        <div className="flex items-center">
-                          <Clock className="w-4 h-4 mr-2 text-muted-foreground flex-shrink-0" />
-                          <span className="whitespace-nowrap">{formatTime(session.start_time)}</span>
-                          {session.end_time && (
-                            <span className="text-muted-foreground ml-1 whitespace-nowrap">- {formatTime(session.end_time)}</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="min-w-[100px]">
+                      <TableCell>
                         <Badge 
                           variant="secondary"
-                          className={`${getStatusColor(session.status)} capitalize whitespace-nowrap`}
+                          className={`${getStatusColor(session.status)} capitalize text-xs`}
                         >
                           {session.status || 'Unknown'}
                         </Badge>
