@@ -425,340 +425,363 @@ export function CourseManagement({ readOnly = false }: { readOnly?: boolean } = 
     );
   }
 
+  const totalStudents = courses.reduce((sum, c) => sum + (c.enrollment_count || 0), 0);
+  const totalModules = courses.reduce((sum, c) => sum + (c.module_count || 0), 0);
+  const publishedCount = courses.filter(c => c.is_published).length;
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">Course Management</h2>
-          <p className="text-muted-foreground">Create and manage courses for your students</p>
+          <p className="text-sm text-muted-foreground">Create and manage courses for your students</p>
         </div>
-        {!readOnly && <Dialog open={dialogOpen} onOpenChange={(open) => {
-          setDialogOpen(open);
-          if (!open) resetForm();
-        }}>
-          <DialogTrigger asChild>
-            <Button onClick={resetForm}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add Course
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            <DialogHeader>
-              <DialogTitle>{editingCourse ? 'Edit Course' : 'Create Course'}</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                {/* Left Column */}
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="title">Title *</Label>
-                    <Input
-                      id="title"
-                      value={formData.title}
-                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                      placeholder="Course title"
-                      required
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="Course description"
-                      rows={3}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="price">Price</Label>
-                    <Input
-                      id="price"
-                      type="number"
-                      value={formData.price}
-                      onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                      min={0}
-                    />
-                  </div>
-                </div>
-
-                {/* Right Column */}
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="max_installments">Max Installments</Label>
-                    <Input
-                      id="max_installments"
-                      type="number"
-                      value={formData.max_installments ?? ''}
-                      onChange={(e) => setFormData({ 
-                        ...formData, 
-                        max_installments: e.target.value ? parseInt(e.target.value) : null 
-                      })}
-                      min={1}
-                      max={12}
-                      placeholder="Default"
-                    />
-                    <p className="text-xs text-muted-foreground">1-12, blank for company default</p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="sequence_order">Order</Label>
-                    <Input
-                      id="sequence_order"
-                      type="number"
-                      value={formData.sequence_order}
-                      onChange={(e) => setFormData({ ...formData, sequence_order: parseInt(e.target.value) || 0 })}
-                      min={0}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="access_duration_days">Access Duration (Days)</Label>
-                    <Input
-                      id="access_duration_days"
-                      type="number"
-                      value={formData.access_duration_days ?? ''}
-                      onChange={(e) => setFormData({ 
-                        ...formData, 
-                        access_duration_days: e.target.value ? parseInt(e.target.value) : null 
-                      })}
-                      min={1}
-                      placeholder="Unlimited"
-                    />
-                    <p className="text-xs text-muted-foreground">Leave blank for unlimited access</p>
-                  </div>
-                  
-                  <div className="flex items-center gap-6 pt-2">
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        id="is_active"
-                        checked={formData.is_active}
-                        onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+        {!readOnly && (
+          <Dialog open={dialogOpen} onOpenChange={(open) => {
+            setDialogOpen(open);
+            if (!open) resetForm();
+          }}>
+            <DialogTrigger asChild>
+              <Button onClick={resetForm}>
+                <Plus className="w-4 h-4 mr-2" />
+                Add Course
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+              <DialogHeader>
+                <DialogTitle>{editingCourse ? 'Edit Course' : 'Create Course'}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="title">Title *</Label>
+                      <Input
+                        id="title"
+                        value={formData.title}
+                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                        placeholder="Course title"
+                        required
                       />
-                      <Label htmlFor="is_active">Active</Label>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        id="is_published"
-                        checked={formData.is_published}
-                        onCheckedChange={(checked) => setFormData({ ...formData, is_published: checked })}
+                    <div className="space-y-2">
+                      <Label htmlFor="description">Description</Label>
+                      <Textarea
+                        id="description"
+                        value={formData.description}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        placeholder="Course description"
+                        rows={3}
                       />
-                      <Label htmlFor="is_published">Published</Label>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="price">Price</Label>
+                      <Input
+                        id="price"
+                        type="number"
+                        value={formData.price}
+                        onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                        min={0}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="max_installments">Max Installments</Label>
+                      <Input
+                        id="max_installments"
+                        type="number"
+                        value={formData.max_installments ?? ''}
+                        onChange={(e) => setFormData({ 
+                          ...formData, 
+                          max_installments: e.target.value ? parseInt(e.target.value) : null 
+                        })}
+                        min={1}
+                        max={12}
+                        placeholder="Default"
+                      />
+                      <p className="text-xs text-muted-foreground">1-12, blank for company default</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="sequence_order">Order</Label>
+                      <Input
+                        id="sequence_order"
+                        type="number"
+                        value={formData.sequence_order}
+                        onChange={(e) => setFormData({ ...formData, sequence_order: parseInt(e.target.value) || 0 })}
+                        min={0}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="access_duration_days">Access Duration (Days)</Label>
+                      <Input
+                        id="access_duration_days"
+                        type="number"
+                        value={formData.access_duration_days ?? ''}
+                        onChange={(e) => setFormData({ 
+                          ...formData, 
+                          access_duration_days: e.target.value ? parseInt(e.target.value) : null 
+                        })}
+                        min={1}
+                        placeholder="Unlimited"
+                      />
+                      <p className="text-xs text-muted-foreground">Leave blank for unlimited access</p>
+                    </div>
+                    <div className="flex items-center gap-6 pt-2">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          id="is_active"
+                          checked={formData.is_active}
+                          onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+                        />
+                        <Label htmlFor="is_active">Active</Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          id="is_published"
+                          checked={formData.is_published}
+                          onCheckedChange={(checked) => setFormData({ ...formData, is_published: checked })}
+                        />
+                        <Label htmlFor="is_published">Published</Label>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Full Width - Content Drip Setting */}
-              <div className="space-y-2 pt-2 border-t">
-                <Label className="flex items-center gap-2">
-                  <Clock className="w-4 h-4" />
-                  Content Drip
-                </Label>
-                <Select
-                  value={formData.drip_enabled === null ? 'default' : formData.drip_enabled ? 'on' : 'off'}
-                  onValueChange={(value) => setFormData({ 
-                    ...formData, 
-                    drip_enabled: value === 'default' ? null : value === 'on' 
-                  })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select drip setting" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="default">Use Default (Company Setting)</SelectItem>
-                    <SelectItem value="on">Enabled</SelectItem>
-                    <SelectItem value="off">Disabled</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  When enabled, recordings unlock based on days since enrollment
-                </p>
-              </div>
-
-              {/* Full Width - Cover Image */}
-              <div className="pt-2 border-t">
-                <CoverImageUpload
-                  currentImageUrl={formData.thumbnail_url}
-                  onImageChange={(url) => setFormData({ ...formData, thumbnail_url: url })}
-                  type="course"
-                  entityId={editingCourse?.id}
-                />
-              </div>
-              
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  {editingCourse ? 'Update' : 'Create'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>}
+                <div className="space-y-2 pt-2 border-t">
+                  <Label className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    Content Drip
+                  </Label>
+                  <Select
+                    value={formData.drip_enabled === null ? 'default' : formData.drip_enabled ? 'on' : 'off'}
+                    onValueChange={(value) => setFormData({ 
+                      ...formData, 
+                      drip_enabled: value === 'default' ? null : value === 'on' 
+                    })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select drip setting" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">Use Default (Company Setting)</SelectItem>
+                      <SelectItem value="on">Enabled</SelectItem>
+                      <SelectItem value="off">Disabled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    When enabled, recordings unlock based on days since enrollment
+                  </p>
+                </div>
+                <div className="pt-2 border-t">
+                  <CoverImageUpload
+                    currentImageUrl={formData.thumbnail_url}
+                    onImageChange={(url) => setFormData({ ...formData, thumbnail_url: url })}
+                    type="course"
+                    entityId={editingCourse?.id}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">
+                    {editingCourse ? 'Update' : 'Create'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Modules</TableHead>
-                <TableHead>Students</TableHead>
-                <TableHead>Mentor</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Order</TableHead>
-                {!readOnly && <TableHead className="text-right">Actions</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {courses.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    <BookOpen className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No courses yet. Create your first course to get started.</p>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                courses.map((course) => (
-                  <TableRow key={course.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        {course.thumbnail_url ? (
-                          <img 
-                            src={course.thumbnail_url} 
-                            alt={course.title}
-                            className="w-10 h-10 rounded object-cover"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded bg-primary/10 flex items-center justify-center">
-                            <BookOpen className="w-5 h-5 text-primary" />
-                          </div>
-                        )}
-                        <div>
-                          <p className="font-medium">{course.title}</p>
-                          {course.description && (
-                            <p className="text-xs text-muted-foreground line-clamp-1">
-                              {course.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{course.module_count || 0} modules</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{course.enrollment_count || 0} enrolled</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {course.mentors && course.mentors.length > 0 ? (
-                          course.mentors.map((assignment) => {
-                            const mentor = mentors.find(m => m.id === assignment.mentor_id);
-                            return (
-                              <Badge 
-                                key={assignment.mentor_id} 
-                                variant={assignment.is_primary ? "default" : "secondary"}
-                                className="cursor-pointer hover:bg-destructive hover:text-destructive-foreground"
-                                onClick={() => handleRemoveMentor(course.id, assignment.mentor_id)}
-                                title="Click to remove"
-                              >
-                                <UserCheck className="w-3 h-3 mr-1" />
-                                {mentor?.full_name || mentor?.email || 'Unknown'}
-                              </Badge>
-                            );
-                          })
-                        ) : (
-                          <span className="text-muted-foreground text-sm">No mentor</span>
-                        )}
-                        {!readOnly && <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
-                          onClick={() => {
-                            setSelectedCourse(course);
-                            setMentorDialogOpen(true);
-                          }}
-                          title="Assign mentor"
+      {/* Summary Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Card className="p-4">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
+              <BookOpen className="h-4 w-4 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{courses.length}</p>
+              <p className="text-xs text-muted-foreground">Total Courses</p>
+            </div>
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Eye className="h-4 w-4 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{publishedCount}</p>
+              <p className="text-xs text-muted-foreground">Published</p>
+            </div>
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Layers className="h-4 w-4 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{totalModules}</p>
+              <p className="text-xs text-muted-foreground">Total Modules</p>
+            </div>
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
+              <GraduationCap className="h-4 w-4 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{totalStudents}</p>
+              <p className="text-xs text-muted-foreground">Enrolled Students</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Course List */}
+      {courses.length === 0 ? (
+        <Card className="p-12">
+          <div className="text-center text-muted-foreground">
+            <BookOpen className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p className="text-lg font-medium">No courses yet</p>
+            <p className="text-sm">Create your first course to get started.</p>
+          </div>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {courses.map((course, index) => (
+            <Card key={course.id} className="overflow-hidden">
+              <div className="flex items-center gap-4 p-4">
+                {/* Order number */}
+                <span className="text-sm font-medium text-muted-foreground w-5 text-center shrink-0">
+                  {course.sequence_order || index + 1}
+                </span>
+
+                {/* Thumbnail */}
+                {course.thumbnail_url ? (
+                  <img 
+                    src={course.thumbnail_url} 
+                    alt={course.title}
+                    className="w-12 h-12 rounded-lg object-cover shrink-0"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-5 h-5 text-primary" />
+                  </div>
+                )}
+
+                {/* Title & Description */}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold truncate">{course.title}</p>
+                  {course.description && (
+                    <p className="text-xs text-muted-foreground truncate">{course.description}</p>
+                  )}
+                </div>
+
+                {/* Stats - hidden on small screens */}
+                <div className="hidden md:flex items-center gap-4 shrink-0">
+                  <div className="text-center px-3">
+                    <p className="text-sm font-semibold">{course.module_count || 0}</p>
+                    <p className="text-[11px] text-muted-foreground">Modules</p>
+                  </div>
+                  <div className="text-center px-3">
+                    <p className="text-sm font-semibold">{course.enrollment_count || 0}</p>
+                    <p className="text-[11px] text-muted-foreground">Students</p>
+                  </div>
+                </div>
+
+                {/* Mentor badges */}
+                <div className="hidden lg:flex items-center gap-1 shrink-0 max-w-[180px]">
+                  {course.mentors && course.mentors.length > 0 ? (
+                    course.mentors.slice(0, 2).map((assignment) => {
+                      const mentor = mentors.find(m => m.id === assignment.mentor_id);
+                      return (
+                        <Badge 
+                          key={assignment.mentor_id} 
+                          variant={assignment.is_primary ? "default" : "secondary"}
+                          className="text-[11px] truncate max-w-[80px]"
                         >
-                          <Plus className="w-3 h-3" />
-                        </Button>}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        {course.is_active ? (
-                          <Badge className="bg-green-100 text-green-800">Active</Badge>
-                        ) : (
-                          <Badge variant="secondary">Inactive</Badge>
-                        )}
+                          {mentor?.full_name || mentor?.email?.split('@')[0] || '?'}
+                        </Badge>
+                      );
+                    })
+                  ) : (
+                    <span className="text-xs text-muted-foreground">No mentor</span>
+                  )}
+                  {!readOnly && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0 shrink-0"
+                      onClick={() => {
+                        setSelectedCourse(course);
+                        setMentorDialogOpen(true);
+                      }}
+                      title="Assign mentor"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </Button>
+                  )}
+                </div>
+
+                {/* Status badges */}
+                <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                  <Badge variant={course.is_active ? "default" : "secondary"} className="text-[11px]">
+                    {course.is_active ? 'Active' : 'Inactive'}
+                  </Badge>
+                  <Badge variant={course.is_published ? "default" : "outline"} className="text-[11px]">
+                    {course.is_published ? 'Published' : 'Draft'}
+                  </Badge>
+                </div>
+
+                {/* Actions */}
+                {!readOnly && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => handleEdit(course)}>
+                        <Edit className="w-4 h-4 mr-2" /> Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => togglePublished(course)}>
                         {course.is_published ? (
-                          <Badge className="bg-blue-100 text-blue-800">
-                            <Eye className="w-3 h-3 mr-1" />
-                            Published
-                          </Badge>
+                          <><EyeOff className="w-4 h-4 mr-2" /> Unpublish</>
                         ) : (
-                          <Badge variant="outline">
-                            <EyeOff className="w-3 h-3 mr-1" />
-                            Draft
-                          </Badge>
+                          <><Eye className="w-4 h-4 mr-2" /> Publish</>
                         )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{course.sequence_order || 0}</Badge>
-                    </TableCell>
-                    {!readOnly && <TableCell>
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setTimelineCourse(course)}
-                          title="Content Timeline"
-                        >
-                          <Clock className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => togglePublished(course)}
-                          title={course.is_published ? 'Unpublish' : 'Publish'}
-                        >
-                          {course.is_published ? (
-                            <Eye className="w-4 h-4" />
-                          ) : (
-                            <EyeOff className="w-4 h-4" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(course)}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(course.id)}
-                          className="hover:text-red-600"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>}
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setTimelineCourse(course)}>
+                        <Clock className="w-4 h-4 mr-2" /> Content Timeline
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => {
+                        setSelectedCourse(course);
+                        setMentorDialogOpen(true);
+                      }}>
+                        <UserCheck className="w-4 h-4 mr-2" /> Assign Mentor
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem 
+                        onClick={() => handleDelete(course.id)}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" /> Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {/* Assign Mentor Dialog */}
       <Dialog open={mentorDialogOpen} onOpenChange={setMentorDialogOpen}>
@@ -812,6 +835,7 @@ export function CourseManagement({ readOnly = false }: { readOnly?: boolean } = 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
       {/* Content Timeline Dialog */}
       <ContentTimelineDialog
         type="course"
