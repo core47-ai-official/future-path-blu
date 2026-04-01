@@ -1168,11 +1168,13 @@ export function SuccessSessionsManagement() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/30">
-                    <TableHead className="font-medium">Session</TableHead>
+                  <TableRow className="bg-amber-50/60 dark:bg-amber-500/5">
+                    <TableHead className="font-medium">Session Title</TableHead>
                     <TableHead className="font-medium">Host</TableHead>
-                    <TableHead className="font-medium">Course / Batch</TableHead>
-                    <TableHead className="font-medium">Schedule</TableHead>
+                    <TableHead className="font-medium">Pathway / Course / Batch</TableHead>
+                    <TableHead className="font-medium">Schedule Date</TableHead>
+                    <TableHead className="font-medium">Day</TableHead>
+                    <TableHead className="font-medium">Time</TableHead>
                     <TableHead className="font-medium">Status</TableHead>
                     <TableHead className="font-medium text-right">Actions</TableHead>
                   </TableRow>
