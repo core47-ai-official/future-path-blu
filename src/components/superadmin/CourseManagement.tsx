@@ -734,41 +734,20 @@ export function CourseManagement({ readOnly = false }: { readOnly?: boolean } = 
                 </div>
 
                 {!readOnly && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleEdit(course)}>
-                        <Edit className="w-4 h-4 mr-2" /> Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => togglePublished(course)}>
-                        {course.is_published ? (
-                          <><EyeOff className="w-4 h-4 mr-2" /> Unpublish</>
-                        ) : (
-                          <><Eye className="w-4 h-4 mr-2" /> Publish</>
-                        )}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setTimelineCourse(course)}>
-                        <Clock className="w-4 h-4 mr-2" /> Content Timeline
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => {
-                        setSelectedCourse(course);
-                        setMentorDialogOpen(true);
-                      }}>
-                        <UserCheck className="w-4 h-4 mr-2" /> Assign Mentor
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem 
-                        onClick={() => handleDelete(course.id)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Trash2 className="w-4 h-4 mr-2" /> Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(course)} title="Edit">
+                      <Edit className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => togglePublished(course)} title={course.is_published ? 'Unpublish' : 'Publish'}>
+                      {course.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setTimelineCourse(course)} title="Content Timeline">
+                      <Clock className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(course.id)} title="Delete">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 )}
               </div>
             </Card>
