@@ -1232,11 +1232,26 @@ export function SuccessSessionsManagement() {
                             if (sessionBatchIds.length === 0) {
                               return <Badge variant="outline" className="text-xs w-fit">All Batches</Badge>;
                             }
+                            const batchNames = sessionBatchIds.map(bid => batches.find(b => b.id === bid)?.name || bid);
+                            // Try to compress consecutive numeric batch names into ranges
+                            const nums = batchNames.map(n => parseInt(n, 10));
+                            const allNumeric = nums.every(n => !isNaN(n));
+                            if (allNumeric && nums.length > 2) {
+                              const sorted = [...nums].sort((a, b) => a - b);
+                              const isConsecutive = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
+                              if (isConsecutive) {
+                                return (
+                                  <Badge variant="outline" className="text-xs w-fit">
+                                    {sorted[0]} to {sorted[sorted.length - 1]}
+                                  </Badge>
+                                );
+                              }
+                            }
                             return (
                               <div className="flex flex-wrap gap-0.5">
-                                {sessionBatchIds.map(bid => (
-                                  <Badge key={bid} variant="outline" className="text-xs w-fit">
-                                    {batches.find(b => b.id === bid)?.name || bid}
+                                {batchNames.map((name, i) => (
+                                  <Badge key={i} variant="outline" className="text-xs w-fit">
+                                    {name}
                                   </Badge>
                                 ))}
                               </div>
