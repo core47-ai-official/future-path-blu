@@ -1496,9 +1496,9 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center text-lg">
-            <CalendarDays className="w-5 h-5 mr-2 text-muted-foreground" />
+            <CalendarDays className="w-5 h-5 mr-2 text-amber-500" />
             Upcoming — Next 7 Days
-            <Badge variant="secondary" className="ml-2">{deduped.length}</Badge>
+            <Badge variant="secondary" className="ml-2 bg-amber-500/15 text-amber-700 dark:text-amber-400">{deduped.length}</Badge>
           </CardTitle>
           <div className="flex items-center gap-2">
             {filterOptions.length > 0 && (
