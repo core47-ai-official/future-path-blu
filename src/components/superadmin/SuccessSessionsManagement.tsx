@@ -717,7 +717,7 @@ export function SuccessSessionsManagement() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold text-foreground">
+          <h2 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">
             Success Sessions
           </h2>
           <p className="text-muted-foreground mt-0.5 text-sm">Schedule and manage live sessions</p>
@@ -735,8 +735,8 @@ export function SuccessSessionsManagement() {
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" onPointerDownOutside={(e) => { if (submitSuccess) e.preventDefault(); }}>
             {submitSuccess ? (
               <div className="flex flex-col items-center justify-center py-16 gap-4">
-                <div className="w-16 h-16 rounded-full bg-green-500/15 flex items-center justify-center">
-                  <Check className="w-8 h-8 text-green-600 dark:text-green-400" />
+                <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center">
+                   <Check className="w-8 h-8 text-green-500" />
                 </div>
                 <p className="text-lg font-semibold text-foreground">
                   {editingSession ? 'Session Updated!' : 'Session Scheduled!'}
@@ -1042,7 +1042,7 @@ export function SuccessSessionsManagement() {
       <Card className="border bg-card">
         <CardHeader className="border-b pb-4 space-y-3">
           <CardTitle className="flex items-center text-lg">
-            <Video className="w-5 h-5 mr-2 text-muted-foreground" />
+            <Video className="w-5 h-5 mr-2 text-primary" />
             All Sessions
           </CardTitle>
 
@@ -1496,9 +1496,9 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center text-lg">
-            <CalendarDays className="w-5 h-5 mr-2 text-muted-foreground" />
+            <CalendarDays className="w-5 h-5 mr-2 text-amber-500" />
             Upcoming — Next 7 Days
-            <Badge variant="secondary" className="ml-2">{deduped.length}</Badge>
+            <Badge variant="secondary" className="ml-2 bg-amber-500/15 text-amber-700 dark:text-amber-400">{deduped.length}</Badge>
           </CardTitle>
           <div className="flex items-center gap-2">
             {filterOptions.length > 0 && (
@@ -1550,7 +1550,7 @@ function UpcomingSessionsPreview({ sessions, courses, batches, batchCourseMap, p
       <CardContent className="pt-0">
         {deduped.length === 0 ? (
           <div className="text-center py-8">
-            <CalendarDays className="w-10 h-10 mx-auto mb-2 text-muted-foreground/40" />
+            <CalendarDays className="w-10 h-10 mx-auto mb-2 text-amber-400/40" />
             <p className="text-sm text-muted-foreground">No live classes scheduled in the next 7 days</p>
             <p className="text-xs text-muted-foreground/60 mt-1">Sessions will appear here based on course timelines and batch start dates</p>
           </div>
