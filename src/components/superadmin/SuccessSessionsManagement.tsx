@@ -714,20 +714,19 @@ export function SuccessSessionsManagement() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-in">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <div className="animate-fade-in">
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-primary to-orange-600 bg-clip-text text-transparent">
-            Success Sessions Management
+        <div>
+          <h2 className="text-2xl font-bold text-foreground">
+            Success Sessions
           </h2>
-          <p className="text-muted-foreground mt-1 text-lg">Manage scheduled success sessions and their status</p>
+          <p className="text-muted-foreground mt-0.5 text-sm">Schedule and manage live sessions</p>
         </div>
         
         <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) handleCloseDialog(); else setDialogOpen(true); }}>
           <DialogTrigger asChild>
             <Button 
               onClick={() => handleOpenDialog()}
-              className="hover-scale bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600"
             >
               <Plus className="w-4 h-4 mr-2" />
               Schedule Session
