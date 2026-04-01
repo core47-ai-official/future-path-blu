@@ -1039,11 +1039,11 @@ export function SuccessSessionsManagement() {
         onEdit={handleOpenDialog}
       />
 
-      <Card className="shadow-lg border-0 bg-gradient-to-br from-white to-gray-50 animate-fade-in">
-        <CardHeader className="bg-gradient-to-r from-orange-50 to-red-50 border-b space-y-3">
-          <CardTitle className="flex items-center text-xl">
-            <Video className="w-6 h-6 mr-3 text-orange-600" />
-            All Success Sessions
+      <Card className="border bg-card">
+        <CardHeader className="border-b pb-4 space-y-3">
+          <CardTitle className="flex items-center text-lg">
+            <Video className="w-5 h-5 mr-2 text-muted-foreground" />
+            All Sessions
           </CardTitle>
 
           {/* Filter Row */}
