@@ -171,15 +171,47 @@ const Leaderboard = () => {
       
       if (calculatedAt < tenMinutesAgo) {
         console.log('[Leaderboard] Stale data detected (>10 min old), triggering background rebuild');
-        // Fire-and-forget background rebuild
         ensureLeaderboardBuilt();
       }
 
-      setLeaderboardData(snapshots || []);
-      setTotalStudents(snapshots?.length || 0);
+      // For students with a batch, filter to only batch-mates and re-rank
+      const isStudent = userRole === 'student';
+      let filteredSnapshots = snapshots || [];
 
-      // Find current user's stats
-      const userStats = snapshots?.find(s => s.user_id === user?.id);
+      if (isStudent && userBatchId) {
+        // Get all student_ids in the same batch
+        const { data: batchEnrollments } = await supabase
+          .from('course_enrollments')
+          .select('student_id')
+          .eq('batch_id', userBatchId)
+          .eq('status', 'active');
+
+        if (batchEnrollments && batchEnrollments.length > 0) {
+          // student_id in course_enrollments maps to user_id in users table via students table
+          const { data: batchStudents } = await supabase
+            .from('students')
+            .select('user_id')
+            .in('id', batchEnrollments.map(e => e.student_id));
+
+          const batchUserIds = new Set(batchStudents?.map(s => s.user_id) || []);
+          
+          // Filter snapshots to batch members only
+          filteredSnapshots = snapshots.filter(s => batchUserIds.has(s.user_id));
+          
+          // Re-sort by score/progress and assign batch-scoped ranks
+          filteredSnapshots.sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            return b.progress - a.progress;
+          });
+          filteredSnapshots = filteredSnapshots.map((s, i) => ({ ...s, rank: i + 1 }));
+        }
+      }
+
+      setLeaderboardData(filteredSnapshots);
+      setTotalStudents(filteredSnapshots.length);
+
+      // Find current user's stats (with batch-scoped rank)
+      const userStats = filteredSnapshots.find(s => s.user_id === user?.id);
       setCurrentUserStats(userStats || null);
 
     } catch (error) {
