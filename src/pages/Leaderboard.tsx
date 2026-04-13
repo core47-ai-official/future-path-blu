@@ -64,6 +64,47 @@ const Leaderboard = () => {
     setUserRole(data?.role || null);
   };
 
+  const fetchUserBatch = async () => {
+    if (!user) return;
+    try {
+      // Get student record
+      const { data: student } = await supabase
+        .from('students')
+        .select('id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      
+      if (!student) {
+        setUserBatchId(null);
+        return;
+      }
+
+      // Get active enrollment with batch
+      const { data: enrollment } = await supabase
+        .from('course_enrollments')
+        .select('batch_id')
+        .eq('student_id', student.id)
+        .eq('status', 'active')
+        .not('batch_id', 'is', null)
+        .maybeSingle();
+
+      const batchId = enrollment?.batch_id || null;
+      setUserBatchId(batchId);
+
+      if (batchId) {
+        const { data: batch } = await supabase
+          .from('batches')
+          .select('name')
+          .eq('id', batchId)
+          .single();
+        setBatchName(batch?.name || null);
+      }
+    } catch (error) {
+      console.error('[Leaderboard] Error fetching batch:', error);
+      setUserBatchId(null);
+    }
+  };
+
   // Throttle helpers for auto-build
   const shouldThrottle = () => {
     const lastBuildTs = Number(localStorage.getItem('leaderboard:lastBuildTs') || '0');
