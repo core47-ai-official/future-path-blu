@@ -245,14 +245,61 @@ export function StudentDashboard() {
         setMilestones((allMilestones || []).map(m => ({ id: m.id, title: m.name, completed: completedMilestoneIds.has(m.id), icon: m.icon || '🏆' })));
       } catch {}
 
-      // Fetch leaderboard
+      // Fetch leaderboard (batch-scoped if student has a batch)
       try {
-        const { data: userSnapshot } = await supabase.from('leaderboard_snapshots').select('rank').eq('user_id', user.id).maybeSingle();
-        const { count: totalActiveStudents } = await supabase.from('leaderboard_snapshots').select('*', { count: 'exact', head: true });
-        if (userSnapshot?.rank && totalActiveStudents) {
-          setLeaderboardPosition({ rank: userSnapshot.rank, total: totalActiveStudents });
-        } else if (totalActiveStudents) {
-          setLeaderboardPosition({ rank: totalActiveStudents + 1, total: totalActiveStudents });
+        // First get the student's batch
+        const studentId = studentData?.id;
+        let studentBatchId: string | null = null;
+        if (studentId) {
+          const { data: enrollment } = await supabase
+            .from('course_enrollments')
+            .select('batch_id')
+            .eq('student_id', studentId)
+            .eq('status', 'active')
+            .not('batch_id', 'is', null)
+            .maybeSingle();
+          studentBatchId = enrollment?.batch_id || null;
+        }
+
+        if (studentBatchId) {
+          // Get all students in same batch
+          const { data: batchEnrollments } = await supabase
+            .from('course_enrollments')
+            .select('student_id')
+            .eq('batch_id', studentBatchId)
+            .eq('status', 'active');
+          
+          const batchStudentIds = batchEnrollments?.map(e => e.student_id) || [];
+          
+          // Get user_ids from student_ids
+          const { data: batchStudents } = await supabase
+            .from('students')
+            .select('user_id')
+            .in('id', batchStudentIds);
+          
+          const batchUserIds = batchStudents?.map(s => s.user_id) || [];
+          
+          // Get snapshots for batch members, sorted by score
+          const { data: batchSnapshots } = await supabase
+            .from('leaderboard_snapshots')
+            .select('user_id, score, progress')
+            .in('user_id', batchUserIds)
+            .order('score', { ascending: false });
+          
+          if (batchSnapshots && batchSnapshots.length > 0) {
+            const userIndex = batchSnapshots.findIndex(s => s.user_id === user.id);
+            const rank = userIndex >= 0 ? userIndex + 1 : batchSnapshots.length + 1;
+            setLeaderboardPosition({ rank, total: batchSnapshots.length });
+          }
+        } else {
+          // Fallback: global rank
+          const { data: userSnapshot } = await supabase.from('leaderboard_snapshots').select('rank').eq('user_id', user.id).maybeSingle();
+          const { count: totalActiveStudents } = await supabase.from('leaderboard_snapshots').select('*', { count: 'exact', head: true });
+          if (userSnapshot?.rank && totalActiveStudents) {
+            setLeaderboardPosition({ rank: userSnapshot.rank, total: totalActiveStudents });
+          } else if (totalActiveStudents) {
+            setLeaderboardPosition({ rank: totalActiveStudents + 1, total: totalActiveStudents });
+          }
         }
       } catch {}
 

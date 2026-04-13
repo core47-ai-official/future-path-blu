@@ -35,13 +35,22 @@ const Leaderboard = () => {
   const [totalStudents, setTotalStudents] = useState(0);
   const [currentUserStats, setCurrentUserStats] = useState<LeaderboardSnapshot | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [userBatchId, setUserBatchId] = useState<string | null>(null);
+  const [batchName, setBatchName] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
       fetchUserRole();
-      fetchLeaderboardData();
+      fetchUserBatch();
     }
   }, [user]);
+
+  // Fetch leaderboard after batch info is resolved
+  useEffect(() => {
+    if (user && userRole !== null) {
+      fetchLeaderboardData();
+    }
+  }, [user, userRole, userBatchId]);
 
   const fetchUserRole = async () => {
     if (!user) return;
@@ -53,6 +62,47 @@ const Leaderboard = () => {
       .single();
     
     setUserRole(data?.role || null);
+  };
+
+  const fetchUserBatch = async () => {
+    if (!user) return;
+    try {
+      // Get student record
+      const { data: student } = await supabase
+        .from('students')
+        .select('id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      
+      if (!student) {
+        setUserBatchId(null);
+        return;
+      }
+
+      // Get active enrollment with batch
+      const { data: enrollment } = await supabase
+        .from('course_enrollments')
+        .select('batch_id')
+        .eq('student_id', student.id)
+        .eq('status', 'active')
+        .not('batch_id', 'is', null)
+        .maybeSingle();
+
+      const batchId = enrollment?.batch_id || null;
+      setUserBatchId(batchId);
+
+      if (batchId) {
+        const { data: batch } = await supabase
+          .from('batches')
+          .select('name')
+          .eq('id', batchId)
+          .single();
+        setBatchName(batch?.name || null);
+      }
+    } catch (error) {
+      console.error('[Leaderboard] Error fetching batch:', error);
+      setUserBatchId(null);
+    }
   };
 
   // Throttle helpers for auto-build
@@ -121,15 +171,47 @@ const Leaderboard = () => {
       
       if (calculatedAt < tenMinutesAgo) {
         console.log('[Leaderboard] Stale data detected (>10 min old), triggering background rebuild');
-        // Fire-and-forget background rebuild
         ensureLeaderboardBuilt();
       }
 
-      setLeaderboardData(snapshots || []);
-      setTotalStudents(snapshots?.length || 0);
+      // For students with a batch, filter to only batch-mates and re-rank
+      const isStudent = userRole === 'student';
+      let filteredSnapshots = snapshots || [];
 
-      // Find current user's stats
-      const userStats = snapshots?.find(s => s.user_id === user?.id);
+      if (isStudent && userBatchId) {
+        // Get all student_ids in the same batch
+        const { data: batchEnrollments } = await supabase
+          .from('course_enrollments')
+          .select('student_id')
+          .eq('batch_id', userBatchId)
+          .eq('status', 'active');
+
+        if (batchEnrollments && batchEnrollments.length > 0) {
+          // student_id in course_enrollments maps to user_id in users table via students table
+          const { data: batchStudents } = await supabase
+            .from('students')
+            .select('user_id')
+            .in('id', batchEnrollments.map(e => e.student_id));
+
+          const batchUserIds = new Set(batchStudents?.map(s => s.user_id) || []);
+          
+          // Filter snapshots to batch members only
+          filteredSnapshots = snapshots.filter(s => batchUserIds.has(s.user_id));
+          
+          // Re-sort by score/progress and assign batch-scoped ranks
+          filteredSnapshots.sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            return b.progress - a.progress;
+          });
+          filteredSnapshots = filteredSnapshots.map((s, i) => ({ ...s, rank: i + 1 }));
+        }
+      }
+
+      setLeaderboardData(filteredSnapshots);
+      setTotalStudents(filteredSnapshots.length);
+
+      // Find current user's stats (with batch-scoped rank)
+      const userStats = filteredSnapshots.find(s => s.user_id === user?.id);
       setCurrentUserStats(userStats || null);
 
     } catch (error) {
@@ -184,7 +266,11 @@ const Leaderboard = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold">Leaderboard 🏆</h1>
-            <p className="text-muted-foreground mt-2">See how you stack up against fellow students</p>
+            <p className="text-muted-foreground mt-2">
+              {batchName 
+                ? `Ranking within Batch ${batchName}` 
+                : 'See how you stack up against fellow students'}
+            </p>
           </div>
           
           <div className="flex items-center gap-4">
