@@ -260,7 +260,7 @@ export function StudentDashboard() {
           studentBatchId = enrollment?.batch_id || null;
         }
 
-        safeLogger.info('[Dashboard] Leaderboard fetch - studentId:', studentId, 'batchId:', studentBatchId);
+        safeLogger.info('[Dashboard] Leaderboard fetch', { studentId, batchId: studentBatchId });
 
         if (studentBatchId) {
           // Get all students in same batch
