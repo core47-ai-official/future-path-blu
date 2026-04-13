@@ -280,7 +280,7 @@ export function StudentDashboard() {
           
           const batchUserIds = batchStudents?.map(s => s.user_id) || [];
           
-          safeLogger.info('[Dashboard] Batch users found:', batchUserIds.length);
+          safeLogger.info('[Dashboard] Batch users found', { count: batchUserIds.length });
 
           // Get snapshots for batch members, sorted by score
           const { data: batchSnapshots } = await supabase
