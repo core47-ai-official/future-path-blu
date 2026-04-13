@@ -11,6 +11,7 @@ import { InactiveLMSBanner } from '@/components/InactiveLMSBanner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { 
   Video, 
+  Play,
   Calendar, 
   Clock, 
   Users, 
@@ -94,7 +95,7 @@ const SessionCard = ({ session, isUpcoming, userLMSStatus, hasAttended, onJoin, 
           disabled={userLMSStatus !== 'active' || !hasLink}
           className="shrink-0 h-8 w-8"
         >
-          <Video className="w-4 h-4" />
+          <Play className="w-4 h-4" />
         </Button>
       </div>
     );
