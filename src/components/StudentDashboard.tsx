@@ -247,7 +247,6 @@ export function StudentDashboard() {
 
       // Fetch leaderboard (batch-scoped if student has a batch)
       try {
-        // First get the student's batch
         const studentId = studentData?.id;
         let studentBatchId: string | null = null;
         if (studentId) {
@@ -260,6 +259,8 @@ export function StudentDashboard() {
             .maybeSingle();
           studentBatchId = enrollment?.batch_id || null;
         }
+
+        safeLogger.info('[Dashboard] Leaderboard fetch', { studentId, batchId: studentBatchId });
 
         if (studentBatchId) {
           // Get all students in same batch
@@ -279,6 +280,8 @@ export function StudentDashboard() {
           
           const batchUserIds = batchStudents?.map(s => s.user_id) || [];
           
+          safeLogger.info('[Dashboard] Batch users found', { count: batchUserIds.length });
+
           // Get snapshots for batch members, sorted by score
           const { data: batchSnapshots } = await supabase
             .from('leaderboard_snapshots')
@@ -286,22 +289,35 @@ export function StudentDashboard() {
             .in('user_id', batchUserIds)
             .order('score', { ascending: false });
           
+          safeLogger.info('[Dashboard] Batch snapshots found', { count: batchSnapshots?.length || 0 });
+
           if (batchSnapshots && batchSnapshots.length > 0) {
             const userIndex = batchSnapshots.findIndex(s => s.user_id === user.id);
             const rank = userIndex >= 0 ? userIndex + 1 : batchSnapshots.length + 1;
             setLeaderboardPosition({ rank, total: batchSnapshots.length });
+          } else {
+            // No snapshots yet but batch exists - show position as 1 of batch size
+            setLeaderboardPosition({ rank: 1, total: batchUserIds.length || 1 });
           }
         } else {
           // Fallback: global rank
           const { data: userSnapshot } = await supabase.from('leaderboard_snapshots').select('rank').eq('user_id', user.id).maybeSingle();
           const { count: totalActiveStudents } = await supabase.from('leaderboard_snapshots').select('*', { count: 'exact', head: true });
+          
+          safeLogger.info('[Dashboard] Global rank', { rank: userSnapshot?.rank, total: totalActiveStudents });
+
           if (userSnapshot?.rank && totalActiveStudents) {
             setLeaderboardPosition({ rank: userSnapshot.rank, total: totalActiveStudents });
           } else if (totalActiveStudents) {
             setLeaderboardPosition({ rank: totalActiveStudents + 1, total: totalActiveStudents });
+          } else {
+            // No leaderboard data at all - still show something
+            setLeaderboardPosition({ rank: 1, total: 1 });
           }
         }
-      } catch {}
+      } catch (err) {
+        safeLogger.error('[Dashboard] Leaderboard fetch error:', err);
+      }
 
       // Fetch batch enrollment
       let fetchedBatchId: string | null = null;
