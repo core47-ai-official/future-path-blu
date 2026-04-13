@@ -11,6 +11,7 @@ import { InactiveLMSBanner } from '@/components/InactiveLMSBanner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { 
   Video, 
+  Play,
   Calendar, 
   Clock, 
   Users, 
