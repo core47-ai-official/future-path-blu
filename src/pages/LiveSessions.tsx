@@ -88,14 +88,13 @@ const SessionCard = ({ session, isUpcoming, userLMSStatus, hasAttended, onJoin, 
           </div>
         </div>
         <Button
-          size="sm"
+          size="icon"
           variant={hasAttended ? "ghost" : "default"}
           onClick={() => onWatchRecording(session.title, session.link)}
           disabled={userLMSStatus !== 'active' || !hasLink}
-          className="shrink-0 h-8 text-xs"
+          className="shrink-0 h-8 w-8"
         >
-          <Video className="w-3.5 h-3.5 mr-1.5" />
-          Watch
+          <Video className="w-4 h-4" />
         </Button>
       </div>
     );
