@@ -35,13 +35,22 @@ const Leaderboard = () => {
   const [totalStudents, setTotalStudents] = useState(0);
   const [currentUserStats, setCurrentUserStats] = useState<LeaderboardSnapshot | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [userBatchId, setUserBatchId] = useState<string | null>(null);
+  const [batchName, setBatchName] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
       fetchUserRole();
-      fetchLeaderboardData();
+      fetchUserBatch();
     }
   }, [user]);
+
+  // Fetch leaderboard after batch info is resolved
+  useEffect(() => {
+    if (user && userRole !== null) {
+      fetchLeaderboardData();
+    }
+  }, [user, userRole, userBatchId]);
 
   const fetchUserRole = async () => {
     if (!user) return;
