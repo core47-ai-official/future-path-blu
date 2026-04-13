@@ -478,10 +478,29 @@ class ErrorHandler {
 // Global error handler for uncaught errors
 export const setupGlobalErrorHandling = () => {
   window.addEventListener('error', (event) => {
+    // Ignore errors from third-party scripts (e.g., Lovable preview, analytics)
+    const stack = event.error?.stack || '';
+    if (
+      stack.includes('lovable.js') ||
+      stack.includes('cdn.gpteng.co') ||
+      (event.error?.message || '').includes('MutationRecord')
+    ) {
+      return;
+    }
     errorHandler.handleError(event.error, 'global_error');
   });
 
   window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    const stack = reason?.stack || '';
+    if (
+      stack.includes('lovable.js') ||
+      stack.includes('cdn.gpteng.co') ||
+      (reason?.message || '').includes('MutationRecord')
+    ) {
+      event.preventDefault();
+      return;
+    }
     errorHandler.handleError(event.reason, 'unhandled_promise');
     event.preventDefault();
   });
