@@ -289,7 +289,7 @@ export function StudentDashboard() {
             .in('user_id', batchUserIds)
             .order('score', { ascending: false });
           
-          safeLogger.info('[Dashboard] Batch snapshots found:', batchSnapshots?.length);
+          safeLogger.info('[Dashboard] Batch snapshots found', { count: batchSnapshots?.length || 0 });
 
           if (batchSnapshots && batchSnapshots.length > 0) {
             const userIndex = batchSnapshots.findIndex(s => s.user_id === user.id);
@@ -304,7 +304,7 @@ export function StudentDashboard() {
           const { data: userSnapshot } = await supabase.from('leaderboard_snapshots').select('rank').eq('user_id', user.id).maybeSingle();
           const { count: totalActiveStudents } = await supabase.from('leaderboard_snapshots').select('*', { count: 'exact', head: true });
           
-          safeLogger.info('[Dashboard] Global rank - snapshot:', userSnapshot, 'total:', totalActiveStudents);
+          safeLogger.info('[Dashboard] Global rank', { rank: userSnapshot?.rank, total: totalActiveStudents });
 
           if (userSnapshot?.rank && totalActiveStudents) {
             setLeaderboardPosition({ rank: userSnapshot.rank, total: totalActiveStudents });
