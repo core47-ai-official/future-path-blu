@@ -266,7 +266,11 @@ const Leaderboard = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold">Leaderboard 🏆</h1>
-            <p className="text-muted-foreground mt-2">See how you stack up against fellow students</p>
+            <p className="text-muted-foreground mt-2">
+              {batchName 
+                ? `Ranking within Batch ${batchName}` 
+                : 'See how you stack up against fellow students'}
+            </p>
           </div>
           
           <div className="flex items-center gap-4">
