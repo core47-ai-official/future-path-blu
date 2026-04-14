@@ -191,12 +191,23 @@ export function AtRiskStudents() {
   const { rules, configured, loading: rulesLoading, saveRules } = useAtRiskRules();
   const { students, loading: studentsLoading, refetch } = useAtRiskStudents(rules, configured);
   const [search, setSearch] = useState('');
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'warning'>('all');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
-  const filteredStudents = students.filter(s =>
-    s.name.toLowerCase().includes(search.toLowerCase()) ||
-    s.email.toLowerCase().includes(search.toLowerCase()) ||
-    (s.batch_name && s.batch_name.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filteredStudents = students
+    .filter(s => {
+      const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase()) ||
+        s.email.toLowerCase().includes(search.toLowerCase()) ||
+        (s.batch_name && s.batch_name.toLowerCase().includes(search.toLowerCase()));
+      const matchesSeverity = severityFilter === 'all' || s.severity === severityFilter;
+      return matchesSearch && matchesSeverity;
+    })
+    .sort((a, b) => {
+      // Primary: severity (critical first), Secondary: reason count, then sort order doesn't change severity grouping
+      if (a.severity !== b.severity) return a.severity === 'critical' ? -1 : 1;
+      if (sortOrder === 'oldest') return a.reasons.length - b.reasons.length;
+      return b.reasons.length - a.reasons.length;
+    });
 
   const criticalCount = students.filter(s => s.severity === 'critical').length;
   const warningCount = students.filter(s => s.severity === 'warning').length;
@@ -250,14 +261,36 @@ export function AtRiskStudents() {
             </Card>
           </div>
 
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, email, or batch..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, email, or batch..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <Select value={severityFilter} onValueChange={(v) => setSeverityFilter(v as any)}>
+              <SelectTrigger className="w-[160px]">
+                <SelectValue placeholder="Severity" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Severity</SelectItem>
+                <SelectItem value="critical">🔴 Critical</SelectItem>
+                <SelectItem value="warning">🟡 Warning</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={sortOrder} onValueChange={(v) => setSortOrder(v as any)}>
+              <SelectTrigger className="w-[180px]">
+                <ArrowUpDown className="h-4 w-4 mr-2" />
+                <SelectValue placeholder="Sort" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Most Issues First</SelectItem>
+                <SelectItem value="oldest">Fewest Issues First</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {studentsLoading ? (
