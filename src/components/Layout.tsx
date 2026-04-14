@@ -478,6 +478,10 @@ const Layout = memo(({
         href: "/superadmin?tab=students",
         icon: Users
       }, {
+        name: "At-Risk",
+        href: "/superadmin?tab=at-risk",
+        icon: AlertTriangle
+      }, {
         name: "Analytics",
         href: "/superadmin?tab=analytics",
         icon: BarChart3
@@ -552,6 +556,10 @@ const Layout = memo(({
         name: "Students",
         href: "/admin?tab=students",
         icon: Users
+      }, {
+        name: "At-Risk",
+        href: "/admin?tab=at-risk",
+        icon: AlertTriangle
       }, {
         name: "Analytics",
         href: "/admin?tab=analytics",
