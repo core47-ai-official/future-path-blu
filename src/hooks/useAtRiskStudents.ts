@@ -48,9 +48,10 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
       // 1. Get all active users who are students (not suspended)
       const { data: usersData, error: usersErr } = await supabase
         .from('users')
-        .select('id, full_name, email, last_login_at, status')
+        .select('id, full_name, email, last_login_at, status, lms_status')
         .eq('role', 'student')
-        .neq('status', 'suspended');
+        .neq('status', 'suspended')
+        .eq('lms_status', 'active');
 
       if (usersErr) throw usersErr;
       if (!usersData?.length) { setStudents([]); setLoading(false); return; }
