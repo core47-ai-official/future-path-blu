@@ -8,7 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown, CheckCircle, Users } from 'lucide-react';
 import { useAtRiskRules, AtRiskRules } from '@/hooks/useAtRiskRules';
 import { useAtRiskStudents, AtRiskReason } from '@/hooks/useAtRiskStudents';
 import { useToast } from '@/hooks/use-toast';
