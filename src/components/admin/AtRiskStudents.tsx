@@ -8,9 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown, CheckCircle, Users } from 'lucide-react';
 import { useAtRiskRules, AtRiskRules } from '@/hooks/useAtRiskRules';
-import { useAtRiskStudents, AtRiskReason } from '@/hooks/useAtRiskStudents';
+import { useAtRiskStudents, AtRiskReason, AtRiskStudent } from '@/hooks/useAtRiskStudents';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -218,14 +219,26 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
   );
 }
 
-export function AtRiskStudents() {
-  const { rules, configured, loading: rulesLoading, saveRules } = useAtRiskRules();
-  const { students, loading: studentsLoading, refetch } = useAtRiskStudents(rules, configured);
-  const [search, setSearch] = useState('');
-  const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'warning'>('all');
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-
-  const filteredStudents = students
+function StudentTable({ 
+  students, 
+  search, 
+  loading, 
+  emptyMessage, 
+  showActions = false, 
+  onRefetch,
+  severityFilter,
+  sortOrder,
+}: {
+  students: AtRiskStudent[];
+  search: string;
+  loading: boolean;
+  emptyMessage: string;
+  showActions?: boolean;
+  onRefetch: () => void;
+  severityFilter: 'all' | 'critical' | 'warning';
+  sortOrder: 'newest' | 'oldest';
+}) {
+  const filtered = students
     .filter(s => {
       const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase()) ||
         s.email.toLowerCase().includes(search.toLowerCase()) ||
@@ -234,11 +247,107 @@ export function AtRiskStudents() {
       return matchesSearch && matchesSeverity;
     })
     .sort((a, b) => {
-      // Primary: severity (critical first), Secondary: reason count, then sort order doesn't change severity grouping
       if (a.severity !== b.severity) return a.severity === 'critical' ? -1 : 1;
       if (sortOrder === 'oldest') return a.reasons.length - b.reasons.length;
       return b.reasons.length - a.reasons.length;
     });
+
+  if (loading) {
+    return <div className="text-center py-12 text-muted-foreground">Loading...</div>;
+  }
+
+  if (filtered.length === 0) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center">
+          <p className="text-muted-foreground">{search ? 'No students match your search.' : emptyMessage}</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardContent className="p-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Student</TableHead>
+              <TableHead>Batch</TableHead>
+              <TableHead>Issues</TableHead>
+              <TableHead>Severity</TableHead>
+              {students[0]?.resolved_at && <TableHead>Flagged On</TableHead>}
+              {showActions && <TableHead className="text-right">Actions</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((student) => (
+              <TableRow key={student.user_id}>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
+                      <User className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <div>
+                      <div className="font-medium">{student.name}</div>
+                      <div className="text-xs text-muted-foreground">{student.email}</div>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {student.batch_name ? (
+                    <Badge variant="outline">{student.batch_name}</Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1.5">
+                    {student.reasons.map((r, i) => (
+                      <Badge key={i} variant="outline" className={`gap-1 ${reasonColors[r.type]}`}>
+                        {reasonIcons[r.type]}
+                        <span className="text-xs">{r.detail}</span>
+                      </Badge>
+                    ))}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={student.severity === 'critical' ? 'destructive' : 'secondary'}>
+                    {student.severity === 'critical' ? '🔴 Critical' : '🟡 Warning'}
+                  </Badge>
+                </TableCell>
+                {student.resolved_at && (
+                  <TableCell>
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(student.resolved_at).toLocaleDateString()}
+                    </span>
+                  </TableCell>
+                )}
+                {showActions && (
+                  <TableCell className="text-right">
+                    <AddNoteDialog
+                      studentId={student.user_id}
+                      studentName={student.name}
+                      onNoteSaved={onRefetch}
+                    />
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function AtRiskStudents() {
+  const { rules, configured, loading: rulesLoading, saveRules } = useAtRiskRules();
+  const { students, resolvedByTeam, resolvedByStudent, loading: studentsLoading, refetch } = useAtRiskStudents(rules, configured);
+  const [search, setSearch] = useState('');
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'warning'>('all');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [activeTab, setActiveTab] = useState('pending');
 
   const criticalCount = students.filter(s => s.severity === 'critical').length;
   const warningCount = students.filter(s => s.severity === 'warning').length;
@@ -324,79 +433,68 @@ export function AtRiskStudents() {
             </Select>
           </div>
 
-          {studentsLoading ? (
-            <div className="text-center py-12 text-muted-foreground">Loading at-risk students...</div>
-          ) : filteredStudents.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <p className="text-muted-foreground">
-                  {search ? 'No students match your search.' : '🎉 No at-risk students detected! All students are progressing well.'}
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Batch</TableHead>
-                      <TableHead>Issues</TableHead>
-                      <TableHead>Severity</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredStudents.map((student) => (
-                      <TableRow key={student.user_id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-                              <User className="h-4 w-4 text-muted-foreground" />
-                            </div>
-                            <div>
-                              <div className="font-medium">{student.name}</div>
-                              <div className="text-xs text-muted-foreground">{student.email}</div>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {student.batch_name ? (
-                            <Badge variant="outline">{student.batch_name}</Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1.5">
-                            {student.reasons.map((r, i) => (
-                              <Badge key={i} variant="outline" className={`gap-1 ${reasonColors[r.type]}`}>
-                                {reasonIcons[r.type]}
-                                <span className="text-xs">{r.detail}</span>
-                              </Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={student.severity === 'critical' ? 'destructive' : 'secondary'}>
-                            {student.severity === 'critical' ? '🔴 Critical' : '🟡 Warning'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <AddNoteDialog
-                            studentId={student.user_id}
-                            studentName={student.name}
-                            onNoteSaved={refetch}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="pending" className="gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Pending
+                {students.length > 0 && (
+                  <Badge variant="destructive" className="ml-1 h-5 px-1.5 text-xs">{students.length}</Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="resolved-team" className="gap-1.5">
+                <Users className="h-3.5 w-3.5" />
+                Resolved by Team
+                {resolvedByTeam.length > 0 && (
+                  <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{resolvedByTeam.length}</Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="resolved-student" className="gap-1.5">
+                <CheckCircle className="h-3.5 w-3.5" />
+                Resolved by Student
+                {resolvedByStudent.length > 0 && (
+                  <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{resolvedByStudent.length}</Badge>
+                )}
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="pending" className="mt-4">
+              <StudentTable
+                students={students}
+                search={search}
+                loading={studentsLoading}
+                emptyMessage="🎉 No at-risk students detected! All students are progressing well."
+                showActions
+                onRefetch={refetch}
+                severityFilter={severityFilter}
+                sortOrder={sortOrder}
+              />
+            </TabsContent>
+
+            <TabsContent value="resolved-team" className="mt-4">
+              <StudentTable
+                students={resolvedByTeam}
+                search={search}
+                loading={studentsLoading}
+                emptyMessage="No students resolved by team intervention yet."
+                onRefetch={refetch}
+                severityFilter={severityFilter}
+                sortOrder={sortOrder}
+              />
+            </TabsContent>
+
+            <TabsContent value="resolved-student" className="mt-4">
+              <StudentTable
+                students={resolvedByStudent}
+                search={search}
+                loading={studentsLoading}
+                emptyMessage="No students self-resolved yet."
+                onRefetch={refetch}
+                severityFilter={severityFilter}
+                sortOrder={sortOrder}
+              />
+            </TabsContent>
+          </Tabs>
         </>
       )}
     </div>
