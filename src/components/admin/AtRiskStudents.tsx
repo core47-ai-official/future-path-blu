@@ -7,7 +7,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown } from 'lucide-react';
 import { useAtRiskRules, AtRiskRules } from '@/hooks/useAtRiskRules';
 import { useAtRiskStudents, AtRiskReason } from '@/hooks/useAtRiskStudents';
 import { useToast } from '@/hooks/use-toast';
@@ -29,9 +30,10 @@ const reasonColors: Record<AtRiskReason, string> = {
   missed_sessions: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-300',
 };
 
-function AtRiskRulesConfig({ rules, onSave }: { rules: AtRiskRules; onSave: (r: AtRiskRules) => Promise<boolean> }) {
+function AtRiskRulesConfig({ rules, configured, onSave }: { rules: AtRiskRules; configured: boolean; onSave: (r: AtRiskRules) => Promise<boolean> }) {
   const [draft, setDraft] = useState<AtRiskRules>(rules);
   const [saving, setSaving] = useState(false);
+  const [isOpen, setIsOpen] = useState(!configured);
   const { toast } = useToast();
 
   const handleSave = async () => {
@@ -40,88 +42,117 @@ function AtRiskRulesConfig({ rules, onSave }: { rules: AtRiskRules; onSave: (r: 
     setSaving(false);
     if (ok) {
       toast({ title: 'Rules saved', description: 'At-risk detection rules have been updated.' });
+      setIsOpen(false);
     } else {
       toast({ title: 'Error', description: 'Failed to save rules.', variant: 'destructive' });
     }
   };
 
+  const rulesSummary = [
+    { icon: <LogIn className="h-3.5 w-3.5" />, label: 'No Login', value: rules.no_login_days, unit: 'days' },
+    { icon: <Video className="h-3.5 w-3.5" />, label: 'Stuck Recording', value: rules.stuck_recording_days, unit: 'days' },
+    { icon: <FileText className="h-3.5 w-3.5" />, label: 'Stuck Assignment', value: rules.stuck_assignment_days, unit: 'days' },
+    { icon: <Calendar className="h-3.5 w-3.5" />, label: 'Missed Sessions', value: rules.missed_sessions_count, unit: '' },
+  ].filter(r => r.value > 0);
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Settings className="h-5 w-5" />
-          Detection Rules
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-sm">
-              <LogIn className="h-4 w-4 text-orange-600" />
-              No Login (days)
-            </Label>
-            <Input
-              type="number"
-              min={0}
-              value={draft.no_login_days}
-              onChange={(e) => setDraft(d => ({ ...d, no_login_days: parseInt(e.target.value) || 0 }))}
-              placeholder="e.g. 7"
-            />
-            <p className="text-xs text-muted-foreground">Flag if no login for this many days</p>
-          </div>
+      <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+        <CardHeader className="cursor-pointer">
+          <CollapsibleTrigger asChild>
+            <div className="flex items-center justify-between w-full">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Settings className="h-5 w-5" />
+                Detection Rules
+              </CardTitle>
+              <div className="flex items-center gap-3">
+                {!isOpen && configured && rulesSummary.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {rulesSummary.map((r, i) => (
+                      <Badge key={i} variant="outline" className="gap-1 text-xs">
+                        {r.icon}
+                        {r.label}: {r.value}{r.unit ? ` ${r.unit}` : ''}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+              </div>
+            </div>
+          </CollapsibleTrigger>
+        </CardHeader>
+        <CollapsibleContent>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1.5 text-sm">
+                  <LogIn className="h-4 w-4 text-orange-600" />
+                  No Login (days)
+                </Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={draft.no_login_days}
+                  onChange={(e) => setDraft(d => ({ ...d, no_login_days: parseInt(e.target.value) || 0 }))}
+                  placeholder="e.g. 7"
+                />
+                <p className="text-xs text-muted-foreground">Flag if no login for this many days</p>
+              </div>
 
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-sm">
-              <Video className="h-4 w-4 text-blue-600" />
-              Stuck Recording (days)
-            </Label>
-            <Input
-              type="number"
-              min={0}
-              value={draft.stuck_recording_days}
-              onChange={(e) => setDraft(d => ({ ...d, stuck_recording_days: parseInt(e.target.value) || 0 }))}
-              placeholder="e.g. 5"
-            />
-            <p className="text-xs text-muted-foreground">No new recording watched</p>
-          </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1.5 text-sm">
+                  <Video className="h-4 w-4 text-blue-600" />
+                  Stuck Recording (days)
+                </Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={draft.stuck_recording_days}
+                  onChange={(e) => setDraft(d => ({ ...d, stuck_recording_days: parseInt(e.target.value) || 0 }))}
+                  placeholder="e.g. 5"
+                />
+                <p className="text-xs text-muted-foreground">No new recording watched</p>
+              </div>
 
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-sm">
-              <FileText className="h-4 w-4 text-purple-600" />
-              Stuck Assignment (days)
-            </Label>
-            <Input
-              type="number"
-              min={0}
-              value={draft.stuck_assignment_days}
-              onChange={(e) => setDraft(d => ({ ...d, stuck_assignment_days: parseInt(e.target.value) || 0 }))}
-              placeholder="e.g. 5"
-            />
-            <p className="text-xs text-muted-foreground">No assignment submitted</p>
-          </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1.5 text-sm">
+                  <FileText className="h-4 w-4 text-purple-600" />
+                  Stuck Assignment (days)
+                </Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={draft.stuck_assignment_days}
+                  onChange={(e) => setDraft(d => ({ ...d, stuck_assignment_days: parseInt(e.target.value) || 0 }))}
+                  placeholder="e.g. 5"
+                />
+                <p className="text-xs text-muted-foreground">No assignment submitted</p>
+              </div>
 
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5 text-sm">
-              <Calendar className="h-4 w-4 text-red-600" />
-              Missed Sessions (count)
-            </Label>
-            <Input
-              type="number"
-              min={0}
-              value={draft.missed_sessions_count}
-              onChange={(e) => setDraft(d => ({ ...d, missed_sessions_count: parseInt(e.target.value) || 0 }))}
-              placeholder="e.g. 3"
-            />
-            <p className="text-xs text-muted-foreground">Recent sessions missed</p>
-          </div>
-        </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1.5 text-sm">
+                  <Calendar className="h-4 w-4 text-red-600" />
+                  Missed Sessions (count)
+                </Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={draft.missed_sessions_count}
+                  onChange={(e) => setDraft(d => ({ ...d, missed_sessions_count: parseInt(e.target.value) || 0 }))}
+                  placeholder="e.g. 3"
+                />
+                <p className="text-xs text-muted-foreground">Recent sessions missed</p>
+              </div>
+            </div>
 
-        <div className="flex justify-end mt-4">
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? 'Saving...' : 'Save Rules'}
-          </Button>
-        </div>
-      </CardContent>
+            <div className="flex justify-end mt-4">
+              <Button onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving...' : 'Save Rules'}
+              </Button>
+            </div>
+          </CardContent>
+        </CollapsibleContent>
+      </Collapsible>
     </Card>
   );
 }
@@ -224,7 +255,7 @@ export function AtRiskStudents() {
         </p>
       </div>
 
-      <AtRiskRulesConfig rules={rules} onSave={saveRules} />
+      <AtRiskRulesConfig rules={rules} configured={configured} onSave={saveRules} />
 
       {!configured && !rulesLoading && (
         <Card className="border-dashed border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/20">
