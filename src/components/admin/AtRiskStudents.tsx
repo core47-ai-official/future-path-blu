@@ -255,7 +255,7 @@ export function AtRiskStudents() {
         </p>
       </div>
 
-      <AtRiskRulesConfig rules={rules} onSave={saveRules} />
+      <AtRiskRulesConfig rules={rules} configured={configured} onSave={saveRules} />
 
       {!configured && !rulesLoading && (
         <Card className="border-dashed border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/20">
