@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { AtRiskRules } from './useAtRiskRules';
 import { safeLogger } from '@/lib/safe-logger';
@@ -21,6 +21,7 @@ export interface AtRiskStudent {
     detail: string;
   }[];
   severity: 'warning' | 'critical';
+  resolved_at?: string;
 }
 
 interface StudentRecord {
@@ -31,18 +32,19 @@ interface StudentRecord {
 
 export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
   const [students, setStudents] = useState<AtRiskStudent[]>([]);
+  const [resolvedByTeam, setResolvedByTeam] = useState<AtRiskStudent[]>([]);
+  const [resolvedByStudent, setResolvedByStudent] = useState<AtRiskStudent[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (configured) {
-      fetchAtRiskStudents();
-    } else {
+  const fetchAtRiskStudents = useCallback(async () => {
+    if (!configured) {
       setStudents([]);
+      setResolvedByTeam([]);
+      setResolvedByStudent([]);
       setLoading(false);
+      return;
     }
-  }, [rules, configured]);
-
-  const fetchAtRiskStudents = async () => {
+    
     setLoading(true);
     try {
       // 1. Get all active users who are students (not suspended)
@@ -54,7 +56,12 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
         .eq('lms_status', 'active');
 
       if (usersErr) throw usersErr;
-      if (!usersData?.length) { setStudents([]); setLoading(false); return; }
+      if (!usersData?.length) {
+        setStudents([]);
+        await fetchResolvedStudents([]);
+        setLoading(false);
+        return;
+      }
 
       const userIds = usersData.map(u => u.id);
 
@@ -181,7 +188,6 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
           if (!latestSub.has(s.student_id)) latestSub.set(s.student_id, s.created_at);
         }
 
-        // Only check if there are assignments in the system
         const { count } = await supabase.from('assignments').select('id', { count: 'exact', head: true });
         if (count && count > 0) {
           for (const user of usersData) {
@@ -265,14 +271,148 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
         return b.reasons.length - a.reasons.length;
       });
 
+      // Log newly flagged students to activity logs for historical tracking
+      await logNewFlags(flaggedStudents);
+
       safeLogger.info('At-risk students detected:', { count: flaggedStudents.length });
       setStudents(flaggedStudents);
+
+      // Now compute resolved students
+      await fetchResolvedStudents(flaggedStudents);
     } catch (err) {
       console.error('Error fetching at-risk students:', err);
     } finally {
       setLoading(false);
     }
+  }, [rules, configured]);
+
+  const logNewFlags = async (currentlyFlagged: AtRiskStudent[]) => {
+    if (!currentlyFlagged.length) return;
+    try {
+      // Get existing active flags
+      const { data: existingFlags } = await supabase
+        .from('user_activity_logs')
+        .select('user_id, metadata')
+        .eq('activity_type', 'at_risk_flagged')
+        .is('metadata->resolved_at' as any, null);
+
+      const alreadyFlagged = new Set((existingFlags || []).map(f => f.user_id));
+
+      const newFlags = currentlyFlagged.filter(s => !alreadyFlagged.has(s.user_id));
+      if (newFlags.length === 0) return;
+
+      const inserts = newFlags.map(s => ({
+        user_id: s.user_id,
+        activity_type: 'at_risk_flagged',
+        metadata: {
+          reasons: s.reasons.map(r => r.type),
+          severity: s.severity,
+          flagged_at: new Date().toISOString(),
+        },
+      }));
+
+      await supabase.from('user_activity_logs').insert(inserts);
+    } catch (err) {
+      safeLogger.warn('Failed to log at-risk flags:', err);
+    }
   };
 
-  return { students, loading, refetch: fetchAtRiskStudents };
+  const fetchResolvedStudents = async (currentlyFlagged: AtRiskStudent[]) => {
+    try {
+      const currentFlaggedIds = new Set(currentlyFlagged.map(s => s.user_id));
+
+      // Get all historical at-risk flags from last 90 days
+      const cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
+      const { data: historicalFlags } = await supabase
+        .from('user_activity_logs')
+        .select('user_id, metadata, created_at')
+        .eq('activity_type', 'at_risk_flagged')
+        .gte('created_at', cutoff)
+        .order('created_at', { ascending: false });
+
+      if (!historicalFlags?.length) {
+        setResolvedByTeam([]);
+        setResolvedByStudent([]);
+        return;
+      }
+
+      // Find unique users who were flagged but are no longer at-risk
+      const resolvedUserIds = new Set<string>();
+      const resolvedMeta = new Map<string, any>();
+      for (const flag of historicalFlags) {
+        if (!currentFlaggedIds.has(flag.user_id) && !resolvedUserIds.has(flag.user_id)) {
+          resolvedUserIds.add(flag.user_id);
+          resolvedMeta.set(flag.user_id, {
+            reasons: (flag.metadata as any)?.reasons || [],
+            severity: (flag.metadata as any)?.severity || 'warning',
+            resolved_at: flag.created_at,
+          });
+        }
+      }
+
+      if (resolvedUserIds.size === 0) {
+        setResolvedByTeam([]);
+        setResolvedByStudent([]);
+        return;
+      }
+
+      const resolvedIds = [...resolvedUserIds];
+
+      // Get user details for resolved students
+      const { data: resolvedUsers } = await supabase
+        .from('users')
+        .select('id, full_name, email')
+        .in('id', resolvedIds);
+
+      // Check which resolved students had admin notes (At-Risk Note)
+      const { data: adminNotes } = await supabase
+        .from('user_activity_logs')
+        .select('user_id')
+        .eq('activity_type', 'admin_note')
+        .in('user_id', resolvedIds)
+        .like('metadata->>note', '%[At-Risk Note]%');
+
+      const notedStudentIds = new Set((adminNotes || []).map(n => n.user_id));
+
+      const teamResolved: AtRiskStudent[] = [];
+      const studentResolved: AtRiskStudent[] = [];
+
+      for (const user of (resolvedUsers || [])) {
+        const meta = resolvedMeta.get(user.id);
+        const reasonTypes: AtRiskReason[] = meta?.reasons || [];
+        const entry: AtRiskStudent = {
+          user_id: user.id,
+          student_id: user.id,
+          name: user.full_name || 'Unknown',
+          email: user.email || '',
+          reasons: reasonTypes.map(type => ({
+            type,
+            label: type.replace('_', ' '),
+            detail: 'Resolved',
+          })),
+          severity: meta?.severity || 'warning',
+          resolved_at: meta?.resolved_at,
+        };
+
+        if (notedStudentIds.has(user.id)) {
+          teamResolved.push(entry);
+        } else {
+          studentResolved.push(entry);
+        }
+      }
+
+      setResolvedByTeam(teamResolved);
+      setResolvedByStudent(studentResolved);
+    } catch (err) {
+      safeLogger.warn('Failed to fetch resolved students:', err);
+      setResolvedByTeam([]);
+      setResolvedByStudent([]);
+    }
+  };
+
+  useEffect(() => {
+    fetchAtRiskStudents();
+  }, [fetchAtRiskStudents]);
+
+  return { students, resolvedByTeam, resolvedByStudent, loading, refetch: fetchAtRiskStudents };
 };
