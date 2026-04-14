@@ -20,7 +20,13 @@ export interface AtRiskStudent {
     label: string;
     detail: string;
   }[];
-  severity: 'warning' | 'critical'; // 1 reason = warning, 2+ = critical
+  severity: 'warning' | 'critical';
+}
+
+interface StudentRecord {
+  id: string;
+  user_id: string;
+  batch_id?: string;
 }
 
 export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
@@ -39,195 +45,154 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
   const fetchAtRiskStudents = async () => {
     setLoading(true);
     try {
-      // 1. Get all active, non-suspended students
-      const { data: allStudents, error: studErr } = await supabase
-        .from('students')
-        .select('id, user_id, name, email, batch_id')
-        .eq('status', 'active');
-
-      if (studErr) throw studErr;
-      if (!allStudents?.length) { setStudents([]); return; }
-
-      // Get user records for last_sign_in and suspension status
-      const userIds = allStudents.map(s => s.user_id);
-      const { data: usersData } = await supabase
+      // 1. Get all active users who are students (not suspended)
+      const { data: usersData, error: usersErr } = await supabase
         .from('users')
-        .select('id, last_sign_in_at, status')
-        .in('id', userIds);
+        .select('id, full_name, email, last_login_at, status')
+        .eq('role', 'student')
+        .neq('status', 'suspended');
 
-      const usersMap = new Map((usersData || []).map(u => [u.id, u]));
+      if (usersErr) throw usersErr;
+      if (!usersData?.length) { setStudents([]); setLoading(false); return; }
 
-      // Filter out suspended students
-      const activeStudents = allStudents.filter(s => {
-        const u = usersMap.get(s.user_id);
-        return u && u.status !== 'suspended';
-      });
+      const userIds = usersData.map(u => u.id);
 
-      if (!activeStudents.length) { setStudents([]); return; }
+      // Get student records for student_id mapping
+      const { data: studentsData } = await supabase
+        .from('students')
+        .select('id, user_id')
+        .in('user_id', userIds);
+
+      // Get batch assignments from course_enrollments
+      const { data: enrollments } = await supabase
+        .from('course_enrollments')
+        .select('student_id, batch_id')
+        .in('student_id', (studentsData || []).map(s => s.id))
+        .not('batch_id', 'is', null);
+
+      // Map student_id -> batch_id
+      const studentBatchMap = new Map<string, string>();
+      for (const e of (enrollments || [])) {
+        if (e.batch_id) studentBatchMap.set(e.student_id, e.batch_id);
+      }
 
       // Get batch names
-      const batchIds = [...new Set(activeStudents.map(s => s.batch_id).filter(Boolean))];
-      let batchMap = new Map<string, string>();
+      const batchIds = [...new Set([...studentBatchMap.values()])];
+      let batchNameMap = new Map<string, string>();
       if (batchIds.length) {
         const { data: batches } = await supabase
           .from('batches')
           .select('id, name')
-          .in('id', batchIds.map(String));
-        batchMap = new Map((batches || []).map(b => [String(b.id), b.name]));
+          .in('id', batchIds);
+        batchNameMap = new Map((batches || []).map(b => [b.id, b.name]));
+      }
+
+      // Map user_id -> student record
+      const userStudentMap = new Map<string, StudentRecord>();
+      for (const s of (studentsData || [])) {
+        if (s.user_id) {
+          userStudentMap.set(s.user_id, {
+            id: s.id,
+            user_id: s.user_id,
+            batch_id: studentBatchMap.get(s.id),
+          });
+        }
       }
 
       const now = new Date();
       const flaggedStudents: AtRiskStudent[] = [];
 
-      // Process each student
-      for (const student of activeStudents) {
-        const reasons: AtRiskStudent['reasons'] = [];
-        const user = usersMap.get(student.user_id);
+      const findOrCreate = (userId: string): AtRiskStudent => {
+        let existing = flaggedStudents.find(f => f.user_id === userId);
+        if (!existing) {
+          const user = usersData.find(u => u.id === userId)!;
+          const studentRec = userStudentMap.get(userId);
+          existing = {
+            user_id: userId,
+            student_id: studentRec?.id || userId,
+            name: user.full_name || 'Unknown',
+            email: user.email || '',
+            batch_name: studentRec?.batch_id ? batchNameMap.get(studentRec.batch_id) : undefined,
+            reasons: [],
+            severity: 'warning',
+          };
+          flaggedStudents.push(existing);
+        }
+        return existing;
+      };
 
-        // Rule 1: No login for X days
-        if (rules.no_login_days > 0 && user) {
-          const lastLogin = user.last_sign_in_at ? new Date(user.last_sign_in_at) : null;
+      // Rule 1: No login for X days
+      if (rules.no_login_days > 0) {
+        for (const user of usersData) {
+          const lastLogin = user.last_login_at ? new Date(user.last_login_at) : null;
           if (lastLogin) {
-            const daysSinceLogin = Math.floor((now.getTime() - lastLogin.getTime()) / (1000 * 60 * 60 * 24));
-            if (daysSinceLogin >= rules.no_login_days) {
-              reasons.push({
-                type: 'no_login',
-                label: 'Inactive Login',
-                detail: `Last login ${daysSinceLogin} days ago`,
-              });
+            const daysSince = Math.floor((now.getTime() - lastLogin.getTime()) / (1000 * 60 * 60 * 24));
+            if (daysSince >= rules.no_login_days) {
+              const s = findOrCreate(user.id);
+              s.reasons.push({ type: 'no_login', label: 'Inactive Login', detail: `Last login ${daysSince} days ago` });
             }
           } else {
-            reasons.push({
-              type: 'no_login',
-              label: 'Inactive Login',
-              detail: 'Never logged in',
-            });
+            const s = findOrCreate(user.id);
+            s.reasons.push({ type: 'no_login', label: 'Inactive Login', detail: 'Never logged in' });
           }
-        }
-
-        if (reasons.length > 0) {
-          flaggedStudents.push({
-            user_id: student.user_id,
-            student_id: student.id,
-            name: student.name || 'Unknown',
-            email: student.email || '',
-            batch_name: student.batch_id ? batchMap.get(String(student.batch_id)) : undefined,
-            reasons,
-            severity: reasons.length >= 2 ? 'critical' : 'warning',
-          });
         }
       }
 
-      // Rule 2: Stuck on recording for X days (batch query)
+      // Rule 2: Stuck on recording for X days
       if (rules.stuck_recording_days > 0) {
-        const studentIds = activeStudents.map(s => s.user_id);
-        const cutoffDate = new Date(now.getTime() - rules.stuck_recording_days * 24 * 60 * 60 * 1000).toISOString();
-        
-        // Get the most recent recording view per student
+        const cutoff = new Date(now.getTime() - rules.stuck_recording_days * 86400000).toISOString();
         const { data: views } = await supabase
           .from('recording_views')
           .select('user_id, created_at')
-          .in('user_id', studentIds)
+          .in('user_id', userIds)
           .order('created_at', { ascending: false });
 
-        // Group by user_id, get latest view
-        const latestViewMap = new Map<string, string>();
+        const latestView = new Map<string, string>();
         for (const v of (views || [])) {
-          if (!latestViewMap.has(v.user_id)) {
-            latestViewMap.set(v.user_id, v.created_at);
-          }
+          if (!latestView.has(v.user_id)) latestView.set(v.user_id, v.created_at);
         }
 
-        for (const student of activeStudents) {
-          const lastView = latestViewMap.get(student.user_id);
-          const isStuck = !lastView || new Date(lastView) < new Date(cutoffDate);
-          
-          if (isStuck) {
-            const daysSince = lastView 
-              ? Math.floor((now.getTime() - new Date(lastView).getTime()) / (1000 * 60 * 60 * 24))
-              : null;
-            
-            const existing = flaggedStudents.find(f => f.user_id === student.user_id);
-            const reason = {
-              type: 'stuck_recording' as AtRiskReason,
+        for (const user of usersData) {
+          const last = latestView.get(user.id);
+          if (!last || new Date(last) < new Date(cutoff)) {
+            const daysSince = last ? Math.floor((now.getTime() - new Date(last).getTime()) / 86400000) : null;
+            const s = findOrCreate(user.id);
+            s.reasons.push({
+              type: 'stuck_recording',
               label: 'Stuck on Recording',
-              detail: daysSince !== null ? `No new recording watched in ${daysSince} days` : 'No recordings watched yet',
-            };
-
-            if (existing) {
-              existing.reasons.push(reason);
-              existing.severity = existing.reasons.length >= 2 ? 'critical' : 'warning';
-            } else {
-              flaggedStudents.push({
-                user_id: student.user_id,
-                student_id: student.id,
-                name: student.name || 'Unknown',
-                email: student.email || '',
-                batch_name: student.batch_id ? batchMap.get(String(student.batch_id)) : undefined,
-                reasons: [reason],
-                severity: 'warning',
-              });
-            }
+              detail: daysSince !== null ? `No new recording in ${daysSince} days` : 'No recordings watched',
+            });
           }
         }
       }
 
       // Rule 3: Stuck on assignment for X days
       if (rules.stuck_assignment_days > 0) {
-        const cutoffDate = new Date(now.getTime() - rules.stuck_assignment_days * 24 * 60 * 60 * 1000).toISOString();
-        const studentIds = activeStudents.map(s => s.user_id);
-
-        // Get students with pending assignments (no submission or last submission is old)
+        const cutoff = new Date(now.getTime() - rules.stuck_assignment_days * 86400000).toISOString();
         const { data: submissions } = await supabase
           .from('submissions')
-          .select('student_id, created_at, status')
-          .in('student_id', studentIds)
+          .select('student_id, created_at')
+          .in('student_id', userIds)
           .order('created_at', { ascending: false });
 
-        const latestSubmissionMap = new Map<string, string>();
+        const latestSub = new Map<string, string>();
         for (const s of (submissions || [])) {
-          if (!latestSubmissionMap.has(s.student_id)) {
-            latestSubmissionMap.set(s.student_id, s.created_at);
-          }
+          if (!latestSub.has(s.student_id)) latestSub.set(s.student_id, s.created_at);
         }
 
-        // Check which students have assignments but haven't submitted recently
-        const { data: assignments } = await supabase
-          .from('assignments')
-          .select('id')
-          .limit(1);
-
-        if (assignments && assignments.length > 0) {
-          for (const student of activeStudents) {
-            const lastSubmission = latestSubmissionMap.get(student.user_id);
-            const isStuck = !lastSubmission || new Date(lastSubmission) < new Date(cutoffDate);
-
-            if (isStuck) {
-              const daysSince = lastSubmission
-                ? Math.floor((now.getTime() - new Date(lastSubmission).getTime()) / (1000 * 60 * 60 * 24))
-                : null;
-
-              const existing = flaggedStudents.find(f => f.user_id === student.user_id);
-              const reason = {
-                type: 'stuck_assignment' as AtRiskReason,
+        // Only check if there are assignments in the system
+        const { count } = await supabase.from('assignments').select('id', { count: 'exact', head: true });
+        if (count && count > 0) {
+          for (const user of usersData) {
+            const last = latestSub.get(user.id);
+            if (!last || new Date(last) < new Date(cutoff)) {
+              const daysSince = last ? Math.floor((now.getTime() - new Date(last).getTime()) / 86400000) : null;
+              const s = findOrCreate(user.id);
+              s.reasons.push({
+                type: 'stuck_assignment',
                 label: 'Stuck on Assignment',
-                detail: daysSince !== null ? `No assignment submitted in ${daysSince} days` : 'No assignments submitted yet',
-              };
-
-              if (existing) {
-                existing.reasons.push(reason);
-                existing.severity = existing.reasons.length >= 2 ? 'critical' : 'warning';
-              } else {
-                flaggedStudents.push({
-                  user_id: student.user_id,
-                  student_id: student.id,
-                  name: student.name || 'Unknown',
-                  email: student.email || '',
-                  batch_name: student.batch_id ? batchMap.get(String(student.batch_id)) : undefined,
-                  reasons: [reason],
-                  severity: 'warning',
-                });
-              }
+                detail: daysSince !== null ? `No submission in ${daysSince} days` : 'No assignments submitted',
+              });
             }
           }
         }
@@ -235,81 +200,65 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
 
       // Rule 4: Missed X live sessions
       if (rules.missed_sessions_count > 0) {
-        // Get recent completed sessions
         const { data: sessions } = await supabase
-          .from('live_sessions')
+          .from('live_sessions' as any)
           .select('id, batch_id, batch_ids, status')
           .eq('status', 'completed')
           .order('start_time', { ascending: false })
           .limit(20);
 
-        if (sessions && sessions.length > 0) {
-          // Get attendance records
-          const sessionIds = sessions.map(s => s.id);
+        const sessionsArr = (sessions as any[]) || [];
+
+        if (sessionsArr.length > 0) {
+          const sessionIds = sessionsArr.map((s: any) => s.id);
           const { data: attendance } = await supabase
-            .from('live_session_attendance')
+            .from('live_session_attendance' as any)
             .select('session_id, user_id, attended')
             .in('session_id', sessionIds);
 
-          const attendanceMap = new Map<string, Set<string>>();
-          for (const a of (attendance || [])) {
+          const attendanceArr = (attendance as any[]) || [];
+          const attendedMap = new Map<string, Set<string>>();
+          for (const a of attendanceArr) {
             if (a.attended) {
-              if (!attendanceMap.has(a.session_id)) {
-                attendanceMap.set(a.session_id, new Set());
-              }
-              attendanceMap.get(a.session_id)!.add(a.user_id);
+              if (!attendedMap.has(a.session_id)) attendedMap.set(a.session_id, new Set());
+              attendedMap.get(a.session_id)!.add(a.user_id);
             }
           }
 
-          for (const student of activeStudents) {
-            // Find sessions this student had access to (by batch)
-            const studentBatchId = student.batch_id ? String(student.batch_id) : null;
-            let accessibleSessions = sessions;
+          for (const user of usersData) {
+            const studentRec = userStudentMap.get(user.id);
+            const batchId = studentRec?.batch_id;
 
-            if (studentBatchId) {
-              accessibleSessions = sessions.filter(s => {
-                const batchMatch = String(s.batch_id) === studentBatchId;
-                let batchIdsMatch = false;
-                if (s.batch_ids && Array.isArray(s.batch_ids)) {
-                  batchIdsMatch = s.batch_ids.includes(Number(studentBatchId));
-                }
-                return batchMatch || batchIdsMatch || (!s.batch_id && !s.batch_ids);
-              });
-            }
+            const accessible = sessionsArr.filter((s: any) => {
+              if (!batchId) return !s.batch_id && !s.batch_ids;
+              const match = String(s.batch_id) === batchId;
+              const arrMatch = s.batch_ids && Array.isArray(s.batch_ids) && s.batch_ids.map(String).includes(batchId);
+              return match || arrMatch || (!s.batch_id && !s.batch_ids);
+            });
 
-            const missedCount = accessibleSessions.filter(s => {
-              const attendees = attendanceMap.get(s.id);
-              return !attendees || !attendees.has(student.user_id);
+            const missed = accessible.filter((s: any) => {
+              const attendees = attendedMap.get(s.id);
+              return !attendees || !attendees.has(user.id);
             }).length;
 
-            if (missedCount >= rules.missed_sessions_count) {
-              const existing = flaggedStudents.find(f => f.user_id === student.user_id);
-              const reason = {
-                type: 'missed_sessions' as AtRiskReason,
+            if (missed >= rules.missed_sessions_count) {
+              const s = findOrCreate(user.id);
+              s.reasons.push({
+                type: 'missed_sessions',
                 label: 'Missed Sessions',
-                detail: `Missed ${missedCount} recent live sessions`,
-              };
-
-              if (existing) {
-                existing.reasons.push(reason);
-                existing.severity = existing.reasons.length >= 2 ? 'critical' : 'warning';
-              } else {
-                flaggedStudents.push({
-                  user_id: student.user_id,
-                  student_id: student.id,
-                  name: student.name || 'Unknown',
-                  email: student.email || '',
-                  batch_name: student.batch_id ? batchMap.get(String(student.batch_id)) : undefined,
-                  reasons: [reason],
-                  severity: 'warning',
-                });
-              }
+                detail: `Missed ${missed} recent sessions`,
+              });
             }
           }
         }
       }
 
-      // Sort: critical first, then by number of reasons
+      // Update severity based on reason count
+      for (const s of flaggedStudents) {
+        s.severity = s.reasons.length >= 2 ? 'critical' : 'warning';
+      }
+
+      // Sort: critical first
       flaggedStudents.sort((a, b) => {
         if (a.severity !== b.severity) return a.severity === 'critical' ? -1 : 1;
         return b.reasons.length - a.reasons.length;

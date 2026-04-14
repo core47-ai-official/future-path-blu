@@ -33,7 +33,7 @@ export const useAtRiskRules = () => {
 
       if (error) throw error;
 
-      const branding = data?.branding as any;
+      const branding = (data as any)?.branding;
       if (branding?.at_risk_rules) {
         const r = branding.at_risk_rules;
         const parsed: AtRiskRules = {
@@ -43,7 +43,6 @@ export const useAtRiskRules = () => {
           missed_sessions_count: r.missed_sessions_count || 0,
         };
         setRules(parsed);
-        // Configured if at least one rule is > 0
         setConfigured(
           parsed.no_login_days > 0 ||
           parsed.stuck_recording_days > 0 ||
@@ -60,13 +59,13 @@ export const useAtRiskRules = () => {
 
   const saveRules = async (newRules: AtRiskRules) => {
     try {
-      // Fetch existing branding to merge
       const { data } = await supabase
         .from('company_settings' as any)
         .select('branding, id')
         .maybeSingle();
 
-      const existingBranding = (data?.branding as any) || {};
+      const row = data as any;
+      const existingBranding = row?.branding || {};
       const updatedBranding = {
         ...existingBranding,
         at_risk_rules: newRules,
@@ -74,8 +73,8 @@ export const useAtRiskRules = () => {
 
       const { error } = await supabase
         .from('company_settings' as any)
-        .update({ branding: updatedBranding })
-        .eq('id', data?.id || 1);
+        .update({ branding: updatedBranding } as any)
+        .eq('id', row?.id || 1);
 
       if (error) throw error;
 

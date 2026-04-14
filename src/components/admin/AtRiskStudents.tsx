@@ -22,10 +22,10 @@ const reasonIcons: Record<AtRiskReason, React.ReactNode> = {
 };
 
 const reasonColors: Record<AtRiskReason, string> = {
-  no_login: 'bg-orange-100 text-orange-800 border-orange-200',
-  stuck_recording: 'bg-blue-100 text-blue-800 border-blue-200',
-  stuck_assignment: 'bg-purple-100 text-purple-800 border-purple-200',
-  missed_sessions: 'bg-red-100 text-red-800 border-red-200',
+  no_login: 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950 dark:text-orange-300',
+  stuck_recording: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300',
+  stuck_assignment: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950 dark:text-purple-300',
+  missed_sessions: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-300',
 };
 
 function AtRiskRulesConfig({ rules, onSave }: { rules: AtRiskRules; onSave: (r: AtRiskRules) => Promise<boolean> }) {
@@ -137,10 +137,9 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
     setSaving(true);
     try {
       await supabase.from('user_activity_logs').insert({
-        performed_by: user.id,
-        target_user_id: studentId,
-        action: 'admin_note',
-        details: `[At-Risk Note] ${note.trim()}`,
+        user_id: studentId,
+        activity_type: 'admin_note',
+        metadata: { note: `[At-Risk Note] ${note.trim()}`, performed_by: user.id },
       });
       toast({ title: 'Note added', description: `Note saved for ${studentName}` });
       setNote('');
@@ -213,11 +212,10 @@ export function AtRiskStudents() {
         </p>
       </div>
 
-      {/* Rules Configuration (superadmin can edit, admin can view) */}
       <AtRiskRulesConfig rules={rules} onSave={saveRules} />
 
       {!configured && !rulesLoading && (
-        <Card className="border-dashed border-2 border-amber-300 bg-amber-50">
+        <Card className="border-dashed border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/20">
           <CardContent className="py-8 text-center">
             <AlertTriangle className="h-10 w-10 text-amber-500 mx-auto mb-3" />
             <h3 className="text-lg font-semibold mb-1">No Rules Configured</h3>
@@ -230,7 +228,6 @@ export function AtRiskStudents() {
 
       {configured && (
         <>
-          {/* Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Card className="border-l-4 border-l-amber-500">
               <CardContent className="py-4">
@@ -238,9 +235,9 @@ export function AtRiskStudents() {
                 <p className="text-sm text-muted-foreground">Total Flagged</p>
               </CardContent>
             </Card>
-            <Card className="border-l-4 border-l-red-500">
+            <Card className="border-l-4 border-l-destructive">
               <CardContent className="py-4">
-                <div className="text-2xl font-bold text-red-600">{criticalCount}</div>
+                <div className="text-2xl font-bold text-destructive">{criticalCount}</div>
                 <p className="text-sm text-muted-foreground">Critical (2+ issues)</p>
               </CardContent>
             </Card>
@@ -252,7 +249,6 @@ export function AtRiskStudents() {
             </Card>
           </div>
 
-          {/* Search */}
           <div className="relative max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -263,7 +259,6 @@ export function AtRiskStudents() {
             />
           </div>
 
-          {/* Students Table */}
           {studentsLoading ? (
             <div className="text-center py-12 text-muted-foreground">Loading at-risk students...</div>
           ) : filteredStudents.length === 0 ? (
@@ -324,13 +319,11 @@ export function AtRiskStudents() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <AddNoteDialog
-                              studentId={student.user_id}
-                              studentName={student.name}
-                              onNoteSaved={refetch}
-                            />
-                          </div>
+                          <AddNoteDialog
+                            studentId={student.user_id}
+                            studentName={student.name}
+                            onNoteSaved={refetch}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
