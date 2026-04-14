@@ -6,6 +6,7 @@ import { Plus, Users, Shield, Banknote, Activity, AlertTriangle, BookOpen, Video
 import { RoleGuard } from '@/components/RoleGuard';
 import { useRecoveryRate } from '@/hooks/useRecoveryRate';
 import { ModulesManagement } from '@/components/superadmin/ModulesManagement';
+import { AtRiskStudents } from '@/components/admin/AtRiskStudents';
 import { RecordingsManagement } from '@/components/superadmin/RecordingsManagement';
 import { AssignmentManagement } from '@/components/assignments/AssignmentManagement';
 import { StudentsManagement } from '@/components/superadmin/StudentsManagement';
@@ -56,6 +57,8 @@ export default function SuperadminDashboard() {
         return <SuccessSessionsManagement />;
       case 'students':
         return <StudentsManagement />;
+      case 'at-risk':
+        return <AtRiskStudents />;
       case 'submissions':
         return <SubmissionsManagement userRole="superadmin" />;
       case 'support':

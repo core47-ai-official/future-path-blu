@@ -26,6 +26,7 @@ import { useRecoveryRate } from '@/hooks/useRecoveryRate';
 import { formatCurrency } from '@/utils/currencyFormatter';
 import { CourseManagement } from '@/components/superadmin/CourseManagement';
 import { ContentScheduleCalendar } from '@/components/admin/ContentScheduleCalendar';
+import { AtRiskStudents } from '@/components/admin/AtRiskStudents';
 export default function AdminDashboard() {
   const [searchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'dashboard';
@@ -43,6 +44,8 @@ export default function AdminDashboard() {
         return <SuccessSessionsManagement />;
       case 'students':
         return <StudentsManagement />;
+      case 'at-risk':
+        return <AtRiskStudents />;
       case 'assignments':
         return <AssignmentManagement />;
       case 'submissions':
