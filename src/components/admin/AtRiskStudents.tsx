@@ -1,0 +1,339 @@
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar } from 'lucide-react';
+import { useAtRiskRules, AtRiskRules } from '@/hooks/useAtRiskRules';
+import { useAtRiskStudents, AtRiskReason } from '@/hooks/useAtRiskStudents';
+import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { Label } from '@/components/ui/label';
+
+const reasonIcons: Record<AtRiskReason, React.ReactNode> = {
+  no_login: <LogIn className="h-3.5 w-3.5" />,
+  stuck_recording: <Video className="h-3.5 w-3.5" />,
+  stuck_assignment: <FileText className="h-3.5 w-3.5" />,
+  missed_sessions: <Calendar className="h-3.5 w-3.5" />,
+};
+
+const reasonColors: Record<AtRiskReason, string> = {
+  no_login: 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950 dark:text-orange-300',
+  stuck_recording: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300',
+  stuck_assignment: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950 dark:text-purple-300',
+  missed_sessions: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-300',
+};
+
+function AtRiskRulesConfig({ rules, onSave }: { rules: AtRiskRules; onSave: (r: AtRiskRules) => Promise<boolean> }) {
+  const [draft, setDraft] = useState<AtRiskRules>(rules);
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  const handleSave = async () => {
+    setSaving(true);
+    const ok = await onSave(draft);
+    setSaving(false);
+    if (ok) {
+      toast({ title: 'Rules saved', description: 'At-risk detection rules have been updated.' });
+    } else {
+      toast({ title: 'Error', description: 'Failed to save rules.', variant: 'destructive' });
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <Settings className="h-5 w-5" />
+          Detection Rules
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5 text-sm">
+              <LogIn className="h-4 w-4 text-orange-600" />
+              No Login (days)
+            </Label>
+            <Input
+              type="number"
+              min={0}
+              value={draft.no_login_days}
+              onChange={(e) => setDraft(d => ({ ...d, no_login_days: parseInt(e.target.value) || 0 }))}
+              placeholder="e.g. 7"
+            />
+            <p className="text-xs text-muted-foreground">Flag if no login for this many days</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5 text-sm">
+              <Video className="h-4 w-4 text-blue-600" />
+              Stuck Recording (days)
+            </Label>
+            <Input
+              type="number"
+              min={0}
+              value={draft.stuck_recording_days}
+              onChange={(e) => setDraft(d => ({ ...d, stuck_recording_days: parseInt(e.target.value) || 0 }))}
+              placeholder="e.g. 5"
+            />
+            <p className="text-xs text-muted-foreground">No new recording watched</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5 text-sm">
+              <FileText className="h-4 w-4 text-purple-600" />
+              Stuck Assignment (days)
+            </Label>
+            <Input
+              type="number"
+              min={0}
+              value={draft.stuck_assignment_days}
+              onChange={(e) => setDraft(d => ({ ...d, stuck_assignment_days: parseInt(e.target.value) || 0 }))}
+              placeholder="e.g. 5"
+            />
+            <p className="text-xs text-muted-foreground">No assignment submitted</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5 text-sm">
+              <Calendar className="h-4 w-4 text-red-600" />
+              Missed Sessions (count)
+            </Label>
+            <Input
+              type="number"
+              min={0}
+              value={draft.missed_sessions_count}
+              onChange={(e) => setDraft(d => ({ ...d, missed_sessions_count: parseInt(e.target.value) || 0 }))}
+              placeholder="e.g. 3"
+            />
+            <p className="text-xs text-muted-foreground">Recent sessions missed</p>
+          </div>
+        </div>
+
+        <div className="flex justify-end mt-4">
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving...' : 'Save Rules'}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: string; studentName: string; onNoteSaved: () => void }) {
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  const handleSave = async () => {
+    if (!note.trim() || !user?.id) return;
+    setSaving(true);
+    try {
+      await supabase.from('user_activity_logs').insert({
+        user_id: studentId,
+        activity_type: 'admin_note',
+        metadata: { note: `[At-Risk Note] ${note.trim()}`, performed_by: user.id },
+      });
+      toast({ title: 'Note added', description: `Note saved for ${studentName}` });
+      setNote('');
+      setOpen(false);
+      onNoteSaved();
+    } catch (err) {
+      toast({ title: 'Error', description: 'Failed to save note', variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-1.5">
+          <StickyNote className="h-3.5 w-3.5" />
+          Note
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add Recovery Note — {studentName}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 pt-2">
+          <p className="text-sm text-muted-foreground">
+            This note will appear in the student's notes history in Student Management.
+          </p>
+          <Textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="What action was taken to help this student? e.g., Called student, sent WhatsApp reminder..."
+            rows={4}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving || !note.trim()}>
+              {saving ? 'Saving...' : 'Save Note'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function AtRiskStudents() {
+  const { rules, configured, loading: rulesLoading, saveRules } = useAtRiskRules();
+  const { students, loading: studentsLoading, refetch } = useAtRiskStudents(rules, configured);
+  const [search, setSearch] = useState('');
+
+  const filteredStudents = students.filter(s =>
+    s.name.toLowerCase().includes(search.toLowerCase()) ||
+    s.email.toLowerCase().includes(search.toLowerCase()) ||
+    (s.batch_name && s.batch_name.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  const criticalCount = students.filter(s => s.severity === 'critical').length;
+  const warningCount = students.filter(s => s.severity === 'warning').length;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold flex items-center gap-2">
+          <AlertTriangle className="h-8 w-8 text-amber-500" />
+          At-Risk Students
+        </h1>
+        <p className="text-muted-foreground mt-1">
+          Students flagged based on configurable detection rules. Records auto-clear when the student resolves the issue.
+        </p>
+      </div>
+
+      <AtRiskRulesConfig rules={rules} onSave={saveRules} />
+
+      {!configured && !rulesLoading && (
+        <Card className="border-dashed border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/20">
+          <CardContent className="py-8 text-center">
+            <AlertTriangle className="h-10 w-10 text-amber-500 mx-auto mb-3" />
+            <h3 className="text-lg font-semibold mb-1">No Rules Configured</h3>
+            <p className="text-muted-foreground text-sm">
+              Set at least one rule above (value greater than 0) to start detecting at-risk students.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {configured && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="border-l-4 border-l-amber-500">
+              <CardContent className="py-4">
+                <div className="text-2xl font-bold">{students.length}</div>
+                <p className="text-sm text-muted-foreground">Total Flagged</p>
+              </CardContent>
+            </Card>
+            <Card className="border-l-4 border-l-destructive">
+              <CardContent className="py-4">
+                <div className="text-2xl font-bold text-destructive">{criticalCount}</div>
+                <p className="text-sm text-muted-foreground">Critical (2+ issues)</p>
+              </CardContent>
+            </Card>
+            <Card className="border-l-4 border-l-yellow-500">
+              <CardContent className="py-4">
+                <div className="text-2xl font-bold text-yellow-600">{warningCount}</div>
+                <p className="text-sm text-muted-foreground">Warning (1 issue)</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, email, or batch..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+
+          {studentsLoading ? (
+            <div className="text-center py-12 text-muted-foreground">Loading at-risk students...</div>
+          ) : filteredStudents.length === 0 ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <p className="text-muted-foreground">
+                  {search ? 'No students match your search.' : '🎉 No at-risk students detected! All students are progressing well.'}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Batch</TableHead>
+                      <TableHead>Issues</TableHead>
+                      <TableHead>Severity</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredStudents.map((student) => (
+                      <TableRow key={student.user_id}>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
+                              <User className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                            <div>
+                              <div className="font-medium">{student.name}</div>
+                              <div className="text-xs text-muted-foreground">{student.email}</div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {student.batch_name ? (
+                            <Badge variant="outline">{student.batch_name}</Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1.5">
+                            {student.reasons.map((r, i) => (
+                              <Badge key={i} variant="outline" className={`gap-1 ${reasonColors[r.type]}`}>
+                                {reasonIcons[r.type]}
+                                <span className="text-xs">{r.detail}</span>
+                              </Badge>
+                            ))}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={student.severity === 'critical' ? 'destructive' : 'secondary'}>
+                            {student.severity === 'critical' ? '🔴 Critical' : '🟡 Warning'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <AddNoteDialog
+                            studentId={student.user_id}
+                            studentName={student.name}
+                            onNoteSaved={refetch}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
