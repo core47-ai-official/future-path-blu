@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,10 @@ const reasonColors: Record<AtRiskReason, string> = {
 
 function AtRiskRulesConfig({ rules, configured, onSave }: { rules: AtRiskRules; configured: boolean; onSave: (r: AtRiskRules) => Promise<boolean> }) {
   const [draft, setDraft] = useState<AtRiskRules>(rules);
+
+  useEffect(() => {
+    setDraft(rules);
+  }, [rules]);
   const [saving, setSaving] = useState(false);
   const [isOpen, setIsOpen] = useState(!configured);
   const { toast } = useToast();
