@@ -33,6 +33,10 @@ const reasonColors: Record<AtRiskReason, string> = {
 
 function AtRiskRulesConfig({ rules, configured, onSave }: { rules: AtRiskRules; configured: boolean; onSave: (r: AtRiskRules) => Promise<boolean> }) {
   const [draft, setDraft] = useState<AtRiskRules>(rules);
+
+  useEffect(() => {
+    setDraft(rules);
+  }, [rules]);
   const [saving, setSaving] = useState(false);
   const [isOpen, setIsOpen] = useState(!configured);
   const { toast } = useToast();
