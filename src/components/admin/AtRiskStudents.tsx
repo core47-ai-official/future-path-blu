@@ -190,6 +190,7 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
         .select('id, metadata, occurred_at')
         .eq('user_id', studentId)
         .eq('activity_type', 'admin_note')
+        .like('metadata->>note', '%[At-Risk Note]%')
         .order('occurred_at', { ascending: false })
         .limit(20);
 
