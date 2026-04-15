@@ -865,7 +865,7 @@ const handler = async (req: Request): Promise<Response> => {
   }
 };
 
-async function sendFirstInvoiceEmail(invoice: any, loginUrl: string, currency: string, companyDetails: CompanyDetails, paymentMethods: any[]) {
+async function sendFirstInvoiceEmail(invoice: any, loginUrl: string, currency: string, companyDetails: CompanyDetails, paymentMethods: any[], penaltyType: string = '', penaltyAmount: number = 0) {
   try {
     const smtpClient = SMTPClient.fromEnv();
     const studentEmail = invoice.student_email;
@@ -881,6 +881,29 @@ async function sendFirstInvoiceEmail(invoice: any, loginUrl: string, currency: s
     };
     
     const currencySymbol = getCurrencySymbol(currency);
+
+    // Calculate penalty info
+    const invoiceAmount = parseFloat(String(invoice.amount));
+    let penaltyValue = 0;
+    if (penaltyType === 'fixed' && penaltyAmount > 0) {
+      penaltyValue = penaltyAmount;
+    } else if (penaltyType === 'percentage' && penaltyAmount > 0) {
+      penaltyValue = (invoiceAmount * penaltyAmount) / 100;
+    }
+    const formattedAfterOverdue = (invoiceAmount + penaltyValue).toLocaleString();
+    const formattedPenaltyVal = penaltyValue.toLocaleString();
+
+    const overdueWarningHtml = penaltyValue > 0 ? `
+      <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 15px; margin-top: 15px;">
+        <p style="margin: 0 0 5px 0; color: #991b1b; font-size: 13px; font-weight: bold;">⚠️ If not paid by due date:</p>
+        <p style="margin: 0; color: #991b1b; font-size: 13px;">
+          Penalty: ${currencySymbol}${formattedPenaltyVal} ${penaltyType === 'percentage' ? '(' + penaltyAmount + '%)' : '(fixed)'}
+        </p>
+        <p style="margin: 5px 0 0 0; color: #dc2626; font-size: 15px; font-weight: bold;">
+          Amount after overdue: ${currencySymbol}${formattedAfterOverdue}
+        </p>
+      </div>
+    ` : '';
     
     // Generate payment methods HTML
     const paymentMethodsHtml = paymentMethods.filter((pm: any) => pm.enabled).map((method: any) => `
