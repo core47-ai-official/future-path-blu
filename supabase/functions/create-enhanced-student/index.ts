@@ -977,6 +977,7 @@ async function sendFirstInvoiceEmail(invoice: any, loginUrl: string, currency: s
                   <span>Total Amount Due:</span>
                   <span>${currencySymbol}${parseFloat(invoice.amount).toLocaleString()}</span>
                 </div>
+                ${overdueWarningHtml}
               </div>
               
               <!-- Payment Methods -->
