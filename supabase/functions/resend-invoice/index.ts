@@ -264,6 +264,8 @@ serve(async (req) => {
     const companyAddress = companySettings?.address || '';
     const companyPhone = companySettings?.primary_phone || '';
     const paymentMethods = (companySettings?.payment_methods as any[]) || [];
+    const penaltyType = companySettings?.overdue_penalty_type || '';
+    const penaltyAmount = companySettings?.overdue_penalty_amount || 0;
 
     // Generate payment methods HTML
     const paymentMethodsHtml = paymentMethods.filter((pm: any) => pm.enabled).map((method: any) => `
