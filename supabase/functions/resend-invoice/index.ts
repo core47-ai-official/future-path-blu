@@ -253,7 +253,7 @@ serve(async (req) => {
     // Get company settings
     const { data: companySettings } = await supabaseAdmin
       .from('company_settings')
-      .select('currency, company_name, contact_email, address, primary_phone, payment_methods, billing_email_cc')
+      .select('currency, company_name, contact_email, address, primary_phone, payment_methods, billing_email_cc, overdue_penalty_type, overdue_penalty_amount')
       .eq('id', 1)
       .single();
 
