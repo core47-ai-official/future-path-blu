@@ -338,11 +338,11 @@ const LiveSessions = ({ user }: LiveSessionsProps = {}) => {
 
         {/* Upcoming Sessions */}
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <div className="w-1 h-6 bg-primary rounded-full"></div>
-            <h2 className="text-xl font-semibold">Upcoming Sessions</h2>
+          <div className="flex items-center gap-2 flex-nowrap">
+            <div className="w-1 h-6 bg-primary rounded-full shrink-0"></div>
+            <h2 className="text-lg sm:text-xl font-semibold whitespace-nowrap">Upcoming Sessions</h2>
             {upcomingSessions.length > 0 && (
-              <Badge variant="default" className="ml-auto">
+              <Badge variant="default" className="ml-auto shrink-0 whitespace-nowrap">
                 {upcomingSessions.length} session{upcomingSessions.length !== 1 ? 's' : ''} scheduled
               </Badge>
             )}
@@ -377,10 +377,10 @@ const LiveSessions = ({ user }: LiveSessionsProps = {}) => {
         {/* Recorded Sessions */}
         {recordedSessions.length > 0 && (
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-1 h-6 bg-secondary rounded-full"></div>
-              <h2 className="text-xl font-semibold">Recorded Sessions</h2>
-              <Badge variant="secondary" className="ml-auto">
+            <div className="flex items-center gap-2 flex-nowrap">
+              <div className="w-1 h-6 bg-secondary rounded-full shrink-0"></div>
+              <h2 className="text-lg sm:text-xl font-semibold whitespace-nowrap">Recorded Sessions</h2>
+              <Badge variant="secondary" className="ml-auto shrink-0 whitespace-nowrap">
                 {recordedSessions.length} recording{recordedSessions.length !== 1 ? 's' : ''} available
               </Badge>
             </div>
