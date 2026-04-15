@@ -375,6 +375,8 @@ serve(async (req) => {
           invoiceNumber,
           loginUrl: siteUrl,
           paymentMethodsHtml,
+          penaltyType,
+          penaltyAmount,
         });
 
         await sendEmail({
