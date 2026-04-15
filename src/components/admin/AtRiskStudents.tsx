@@ -172,7 +172,8 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
       await supabase.from('user_activity_logs').insert({
         user_id: studentId,
         activity_type: 'admin_note',
-        metadata: { note: `[At-Risk Note] ${note.trim()}`, performed_by: user.id },
+        occurred_at: new Date().toISOString(),
+        metadata: { note: `[At-Risk Note] ${note.trim()}`, created_by: user.id },
       });
       toast({ title: 'Note added', description: `Note saved for ${studentName}` });
       setNote('');
