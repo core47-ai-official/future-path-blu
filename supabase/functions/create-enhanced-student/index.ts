@@ -809,7 +809,7 @@ const handler = async (req: Request): Promise<Response> => {
               due_date: firstInvoice.due_date,
               student_email: email,
               student_name: full_name
-            }, loginUrl, currency, companyDetails, invoiceSettings?.payment_methods || []);
+            }, loginUrl, currency, companyDetails, invoiceSettings?.payment_methods || [], invoiceSettings?.overdue_penalty_type || '', invoiceSettings?.overdue_penalty_amount || 0);
             console.log('First invoice email sent successfully');
           }
         }
