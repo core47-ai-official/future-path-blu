@@ -791,7 +791,7 @@ const handler = async (req: Request): Promise<Response> => {
       try {
         const { data: invoiceSettings } = await supabaseAdmin
           .from('company_settings')
-          .select('original_fee_amount, invoice_overdue_days, invoice_send_gap_days, payment_methods, currency')
+          .select('original_fee_amount, invoice_overdue_days, invoice_send_gap_days, payment_methods, currency, overdue_penalty_type, overdue_penalty_amount')
           .single();
 
         if (invoiceSettings) {
