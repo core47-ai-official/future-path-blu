@@ -156,6 +156,8 @@ function generateInvoiceEmailHtml(params: {
               <span>Total Amount Due:</span>
               <span>${params.currencySymbol}${formattedAmount}</span>
             </div>
+            ${overdueWarningHtml}
+          </div>
           </div>
           
           <!-- Payment Methods -->
