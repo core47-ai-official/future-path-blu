@@ -162,12 +162,58 @@ function AtRiskRulesConfig({ rules, configured, onSave }: { rules: AtRiskRules; 
   );
 }
 
+interface PastNote {
+  id: string;
+  note: string;
+  created_at: string;
+  created_by_name: string;
+}
+
 function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: string; studentName: string; onNoteSaved: () => void }) {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
+  const [pastNotes, setPastNotes] = useState<PastNote[]>([]);
+  const [loadingNotes, setLoadingNotes] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (open && studentId) fetchPastNotes();
+  }, [open, studentId]);
+
+  const fetchPastNotes = async () => {
+    setLoadingNotes(true);
+    try {
+      const { data } = await supabase
+        .from('user_activity_logs')
+        .select('id, metadata, occurred_at')
+        .eq('user_id', studentId)
+        .eq('activity_type', 'admin_note')
+        .order('occurred_at', { ascending: false })
+        .limit(20);
+
+      if (!data?.length) { setPastNotes([]); setLoadingNotes(false); return; }
+
+      const creatorIds = [...new Set((data || []).map(d => (d.metadata as any)?.created_by).filter(Boolean))];
+      let creatorMap: Record<string, string> = {};
+      if (creatorIds.length) {
+        const { data: creators } = await supabase.from('users').select('id, full_name').in('id', creatorIds);
+        creatorMap = Object.fromEntries((creators || []).map(c => [c.id, c.full_name]));
+      }
+
+      setPastNotes(data.map(d => {
+        const meta = d.metadata as any;
+        return {
+          id: d.id,
+          note: meta?.note || '',
+          created_at: d.occurred_at,
+          created_by_name: creatorMap[meta?.created_by] || 'System',
+        };
+      }));
+    } catch { setPastNotes([]); }
+    finally { setLoadingNotes(false); }
+  };
 
   const handleSave = async () => {
     if (!note.trim() || !user?.id) return;
@@ -181,7 +227,7 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
       });
       toast({ title: 'Note added', description: `Note saved for ${studentName}` });
       setNote('');
-      setOpen(false);
+      fetchPastNotes();
       onNoteSaved();
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to save note', variant: 'destructive' });
@@ -198,26 +244,49 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
           Note
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Add Recovery Note — {studentName}</DialogTitle>
+          <DialogTitle>Recovery Notes — {studentName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-2">
-          <p className="text-sm text-muted-foreground">
-            This note will appear in the student's notes history in Student Management.
-          </p>
-          <Textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="What action was taken to help this student? e.g., Called student, sent WhatsApp reminder..."
-            rows={4}
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving || !note.trim()}>
-              {saving ? 'Saving...' : 'Save Note'}
-            </Button>
+          {/* Add new note */}
+          <div className="space-y-2">
+            <Label className="text-sm font-medium">Add Note</Label>
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="What action was taken to help this student? e.g., Called student, sent WhatsApp reminder..."
+              rows={3}
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleSave} disabled={saving || !note.trim()}>
+                {saving ? 'Saving...' : 'Save Note'}
+              </Button>
+            </div>
           </div>
+
+          {/* Past notes */}
+          {loadingNotes ? (
+            <p className="text-sm text-muted-foreground text-center py-4">Loading notes...</p>
+          ) : pastNotes.length > 0 ? (
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Past Notes</Label>
+              <div className="max-h-[250px] overflow-y-auto space-y-2 pr-1">
+                {pastNotes.map(n => (
+                  <div key={n.id} className="rounded-lg border p-3 space-y-1 bg-muted/30">
+                    <p className="text-sm whitespace-pre-wrap">{n.note}</p>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>{n.created_by_name}</span>
+                      <span>{new Date(n.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground text-center py-2">No previous notes for this student.</p>
+          )}
         </div>
       </DialogContent>
     </Dialog>
