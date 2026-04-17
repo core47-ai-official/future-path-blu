@@ -63,6 +63,13 @@ function generateBrandedInvoiceHtml(params: {
     </div>
   ` : '';
 
+  const hasCompanyName = !!params.companyName && params.companyName !== 'Your Company';
+  const teamSignoff = hasCompanyName ? `${params.companyName} Team` : 'The Team';
+  const footerContactParts: string[] = [];
+  if (params.companyEmail) footerContactParts.push(`Email: ${params.companyEmail}`);
+  if (params.companyPhone) footerContactParts.push(`Phone: ${params.companyPhone}`);
+  const footerContactLine = footerContactParts.join(' | ');
+
   return `
     <!DOCTYPE html>
     <html>
@@ -75,7 +82,7 @@ function generateBrandedInvoiceHtml(params: {
       <div style="max-width: 600px; margin: 0 auto; background-color: white; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
         <div style="background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; padding: 30px 40px; text-align: center;">
           <h1 style="margin: 0; font-size: 28px; font-weight: bold;">INVOICE</h1>
-          <p style="margin: 10px 0 0 0; opacity: 0.9;">${params.companyName}</p>
+          ${hasCompanyName ? `<p style="margin: 10px 0 0 0; opacity: 0.9;">${params.companyName}</p>` : ''}
         </div>
         <div style="padding: 40px;">
           <p style="color: #374151; font-size: 16px; line-height: 1.6;">Dear ${params.studentName},</p>
@@ -132,13 +139,15 @@ function generateBrandedInvoiceHtml(params: {
             </ul>
           </div>
           <p style="color: #6b7280; font-size: 14px; line-height: 1.6;">If you have any questions about this invoice or need assistance with payment, please contact our support team.</p>
-          <p style="color: #374151; font-size: 16px; margin-top: 30px;">Best regards,<br><strong>${params.companyName} Team</strong></p>
+          <p style="color: #374151; font-size: 16px; margin-top: 30px;">Best regards,<br><strong>${teamSignoff}</strong></p>
         </div>
+        ${(hasCompanyName || params.companyAddress || footerContactLine) ? `
         <div style="background-color: #f3f4f6; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
-          <p style="margin: 0; color: #6b7280; font-size: 12px;">${params.companyName}</p>
-          <p style="margin: 5px 0 0 0; color: #6b7280; font-size: 12px;">${params.companyAddress}</p>
-          <p style="margin: 5px 0 0 0; color: #6b7280; font-size: 12px;">Email: ${params.companyEmail} | Phone: ${params.companyPhone}</p>
+          ${hasCompanyName ? `<p style="margin: 0; color: #6b7280; font-size: 12px;">${params.companyName}</p>` : ''}
+          ${params.companyAddress ? `<p style="margin: 5px 0 0 0; color: #6b7280; font-size: 12px;">${params.companyAddress}</p>` : ''}
+          ${footerContactLine ? `<p style="margin: 5px 0 0 0; color: #6b7280; font-size: 12px;">${footerContactLine}</p>` : ''}
         </div>
+        ` : ''}
       </div>
     </body>
     </html>
