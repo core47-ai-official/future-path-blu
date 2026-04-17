@@ -95,7 +95,7 @@ function generateInvoiceHTML(invoiceData: InvoiceData, companyDetails: CompanyDe
   // Currency symbol helper function
   const getCurrencySymbol = (currency: string = 'USD') => {
     const symbols: { [key: string]: string } = {
-      USD: '$', EUR: '€', GBP: '£', INR: '₹', CAD: 'C$', AUD: 'A$', PKR: '₨'
+      USD: '$', EUR: '€', GBP: '£', INR: '₹', CAD: 'C$', AUD: 'A$', PKR: 'Rs'
     };
     return symbols[currency] || currency;
   };
