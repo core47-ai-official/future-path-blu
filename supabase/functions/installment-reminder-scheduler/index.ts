@@ -251,7 +251,7 @@ serve(async (req) => {
     const currency = companySettings?.currency || 'USD';
     const currencySymbol = getCurrencySymbol(currency);
     const companyDetails: CompanyDetails = {
-      company_name: companySettings?.company_name || 'Your Company',
+      company_name: companySettings?.company_name || '',
       address: companySettings?.address || '',
       contact_email: companySettings?.contact_email || '',
       primary_phone: companySettings?.primary_phone || ''
