@@ -9,7 +9,7 @@ const corsHeaders = {
 
 function getCurrencySymbol(curr: string = 'USD'): string {
   const symbols: Record<string, string> = {
-    USD: '$', EUR: '€', GBP: '£', INR: '₹', CAD: 'C$', AUD: 'A$', PKR: '₨'
+    USD: '$', EUR: '€', GBP: '£', INR: '₹', CAD: 'C$', AUD: 'A$', PKR: 'Rs'
   };
   return symbols[curr] || curr;
 }

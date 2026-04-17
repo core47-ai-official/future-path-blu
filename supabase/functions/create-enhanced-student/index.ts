@@ -875,7 +875,7 @@ async function sendFirstInvoiceEmail(invoice: any, loginUrl: string, currency: s
     // Get currency symbol
     const getCurrencySymbol = (curr: string = 'USD') => {
       const symbols: { [key: string]: string } = {
-        USD: '$', EUR: '€', GBP: '£', INR: '₹', CAD: 'C$', AUD: 'A$', PKR: '₨'
+        USD: '$', EUR: '€', GBP: '£', INR: '₹', CAD: 'C$', AUD: 'A$', PKR: 'Rs'
       };
       return symbols[curr] || curr;
     };
