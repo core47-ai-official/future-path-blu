@@ -225,10 +225,39 @@ const VideoPlayer = () => {
     }
   }, [searchParams, lessonId]);
 
-  // Auto-mark video as watched when the player page loads
+  // Real watch tracking: mark watched only after meaningful playback.
+  // Threshold = 30 seconds OR 25% of video duration, whichever comes first.
+  // (Iframes from YouTube/BunnyStream don't expose playback events cross-origin,
+  // so we use a wall-clock timer that starts when the iframe loads. This is a
+  // pragmatic upgrade from the previous "mark watched on page load" behavior.)
   useEffect(() => {
-    const autoMarkWatched = async () => {
-      if (!user?.id || !currentVideo?.id) return;
+    if (!user?.id || !currentVideo?.id) return;
+    if (videoWatched) return;
+
+    // Check if already marked watched in DB (grandfathered records stay watched)
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from('recording_views')
+        .select('watched')
+        .eq('user_id', user.id)
+        .eq('recording_id', currentVideo.id)
+        .maybeSingle();
+      if (!cancelled && data?.watched) {
+        setVideoWatched(true);
+      }
+    })();
+
+    // Compute threshold in ms: min(30s, 25% of duration)
+    const durationMin = Number(currentVideo?.duration?.toString().match(/\d+/)?.[0]) || 0;
+    const durationSec = durationMin * 60;
+    const thresholdSec = durationSec > 0
+      ? Math.min(30, Math.max(10, Math.round(durationSec * 0.25)))
+      : 30;
+
+    logger.info(`Watch threshold for ${currentVideo.id}: ${thresholdSec}s`);
+
+    const timer = setTimeout(async () => {
       try {
         await supabase.from('recording_views').upsert({
           user_id: user.id,
@@ -236,14 +265,20 @@ const VideoPlayer = () => {
           watched: true,
           watched_at: new Date().toISOString()
         }, { onConflict: 'user_id,recording_id' });
-        setVideoWatched(true);
-        logger.info('Auto-marked video as watched:', currentVideo.id);
+        if (!cancelled) {
+          setVideoWatched(true);
+          logger.info('Marked video watched after playback threshold:', currentVideo.id);
+        }
       } catch (error) {
-        logger.error('Error auto-marking video watched:', error);
+        logger.error('Error marking video watched:', error);
       }
+    }, thresholdSec * 1000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
-    autoMarkWatched();
-  }, [user?.id, currentVideo?.id]);
+  }, [user?.id, currentVideo?.id, currentVideo?.duration, videoWatched]);
 
   // Load attachments for current video
   useEffect(() => {
