@@ -14,6 +14,8 @@ interface LessonRowProps {
     locked: boolean;
     assignmentTitle: string;
     assignmentSubmitted: boolean;
+    /** True if the latest submission was declined (resubmission required). */
+    assignmentDeclined?: boolean;
     assignmentId?: string;
     recording_url?: string;
     sequence_order: number;
@@ -102,11 +104,20 @@ export const LessonRow = React.memo(({
             onClick={handleAssignmentClick}
             disabled={isLocked}
             className={`${
-              lesson.assignmentSubmitted ? 'bg-green-50 text-green-700 border-green-200' : ''
+              lesson.assignmentDeclined
+                ? 'bg-destructive/10 text-destructive border-destructive/30'
+                : lesson.assignmentSubmitted
+                  ? 'bg-green-50 text-green-700 border-green-200'
+                  : ''
             }`}
           >
-            {isLocked ? 'Locked' : 
-             lesson.assignmentSubmitted ? 'View Submission' : 'Submit Assignment'}
+            {isLocked
+              ? 'Locked'
+              : lesson.assignmentDeclined
+                ? 'Resubmit Required'
+                : lesson.assignmentSubmitted
+                  ? 'View Submission'
+                  : 'Submit Assignment'}
           </Button>
         )}
         
