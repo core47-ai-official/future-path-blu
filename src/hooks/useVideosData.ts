@@ -129,34 +129,50 @@ export const useVideosData = (user?: any) => {
         unlockStatus = unlockData || [];
       }
 
+      // Build map: assignment_id -> latest submission (highest version, then most recent created_at).
+      // Prevents stale "submitted" state when a student has multiple submission versions.
+      const latestSubByAssignment = new Map<string, { status: string; version: number; createdAt: number }>();
+      submissions.forEach((s: any) => {
+        const version = Number(s.version || 0);
+        const createdAt = s.created_at ? new Date(s.created_at).getTime() : 0;
+        const existing = latestSubByAssignment.get(s.assignment_id);
+        if (!existing || version > existing.version || (version === existing.version && createdAt > existing.createdAt)) {
+          latestSubByAssignment.set(s.assignment_id, { status: s.status, version, createdAt });
+        }
+      });
+
       // Process data with unlock logic
       const processedModules = modulesData?.map(module => {
         const moduleRecordings = recordingsData?.filter(r => r.module === module.id) || [];
-        
+
         // Check if this module is unlocked (also check LMS status)
         const moduleUnlockStatus = unlockStatus.find(u => u.module_id === module.id && u.recording_id === null);
         const isModuleUnlocked = user?.id ? (moduleUnlockStatus?.is_module_unlocked ?? false) && userLMSStatus === 'active' : true;
-        
+
         const lessons = moduleRecordings.map(recording => {
           const recordingView = recordingViews?.find(rv => rv.recording_id === recording.id);
-          
+
           // Check if this recording is unlocked (also check LMS status)
           const recordingUnlockStatus = unlockStatus.find((u: any) => u.recording_id === recording.id);
           const isRecordingUnlocked = user?.id ? (recordingUnlockStatus?.is_unlocked ?? false) && userLMSStatus === 'active' : true;
-          
-          // Get assignment info from the recording
+
+          // Get assignment info from the recording — use LATEST submission only
           const assignment = assignmentsData?.find(a => a.id === recording.assignment_id);
-          const assignmentSubmission = assignment ? submissions.find(s => s.assignment_id === assignment.id) : null;
-          
+          const latestSub = assignment ? latestSubByAssignment.get(assignment.id) : undefined;
+          const isDeclined = latestSub?.status === 'declined';
+          const isApproved = latestSub?.status === 'approved';
+
           return {
             id: recording.id,
             title: recording.recording_title || 'Untitled Recording',
             duration: recording.duration_min ? `${recording.duration_min} min` : 'N/A',
-            completed: assignmentSubmission?.status === 'approved',
+            completed: isApproved,
             watched: recordingView?.watched ?? false,
             locked: !isRecordingUnlocked,
             assignmentTitle: assignment ? assignment.name : 'No Assignment',
-            assignmentSubmitted: !!assignmentSubmission,
+            // "Submitted" excludes declined — a declined version requires resubmission.
+            assignmentSubmitted: !!latestSub && !isDeclined,
+            assignmentDeclined: isDeclined,
             assignmentId: assignment?.id || null,
             recording_url: recording.recording_url,
             sequence_order: recording.sequence_order
@@ -180,7 +196,7 @@ export const useVideosData = (user?: any) => {
 
       // Create default module for unassigned recordings if needed
       const unassignedRecordings = recordingsData?.filter(r => !r.module) || [];
-      
+
       if (unassignedRecordings.length > 0) {
         const defaultModule = {
           id: 'unassigned',
@@ -191,17 +207,20 @@ export const useVideosData = (user?: any) => {
           lessons: unassignedRecordings.map(recording => {
             const recordingView = recordingViews?.find(rv => rv.recording_id === recording.id);
             const assignment = assignmentsData?.find(a => a.id === recording.assignment_id);
-            const assignmentSubmission = assignment ? submissions.find(s => s.assignment_id === assignment.id) : null;
-            
+            const latestSub = assignment ? latestSubByAssignment.get(assignment.id) : undefined;
+            const isDeclined = latestSub?.status === 'declined';
+            const isApproved = latestSub?.status === 'approved';
+
             return {
               id: recording.id,
               title: recording.recording_title || 'Untitled Recording',
               duration: recording.duration_min ? `${recording.duration_min} min` : 'N/A',
-              completed: assignmentSubmission?.status === 'approved',
+              completed: isApproved,
               watched: recordingView?.watched ?? false,
-              locked: userLMSStatus !== 'active', // Lock if LMS status is not active
+              locked: userLMSStatus !== 'active',
               assignmentTitle: assignment ? assignment.name : 'No Assignment',
-              assignmentSubmitted: !!assignmentSubmission,
+              assignmentSubmitted: !!latestSub && !isDeclined,
+              assignmentDeclined: isDeclined,
               assignmentId: assignment?.id || null,
               recording_url: recording.recording_url,
               sequence_order: recording.sequence_order
