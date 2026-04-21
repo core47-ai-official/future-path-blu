@@ -33,22 +33,12 @@ export const LessonRow = React.memo(({
 }: LessonRowProps) => {
   const navigate = useNavigate();
   
-  const handleWatchClick = async () => {
+  const handleWatchClick = () => {
     if (lesson.recording_url && !lesson.locked && !moduleLocked) {
+      // Navigate only. The video player marks the recording as watched
+      // ONLY after real playback time (30s OR 25% of duration). Marking on
+      // click here would let students skip videos without watching them.
       navigate(`/video-player?url=${encodeURIComponent(lesson.recording_url)}&title=${encodeURIComponent(lesson.title)}&id=${lesson.id}`);
-      
-      // Mark recording as watched
-      try {
-        await supabase
-          .from('recording_views')
-          .upsert({
-            user_id: (await supabase.auth.getUser()).data.user?.id,
-            recording_id: lesson.id,
-            watched: true
-          });
-      } catch (error) {
-        console.error('Error marking recording as watched:', error);
-      }
     }
   };
 
