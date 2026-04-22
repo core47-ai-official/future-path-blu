@@ -646,19 +646,23 @@ function StudentTable({
                             </Tooltip>
                           )}
 
-                          {/* Profile */}
+                          {/* Profile - opens Students Management in a new tab pre-filtered by this student */}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                onClick={() => navigate(`/admin/students-management?student=${student.user_id}`)}
+                                onClick={() => {
+                                  const basePath = user?.role === 'superadmin' ? '/superadmin' : '/admin';
+                                  const query = encodeURIComponent(student.email || student.phone || '');
+                                  window.open(`${basePath}?tab=students&search=${query}`, '_blank', 'noopener,noreferrer');
+                                }}
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </Button>
                             </TooltipTrigger>
-                            <TooltipContent>View profile</TooltipContent>
+                            <TooltipContent>View profile (opens in new tab)</TooltipContent>
                           </Tooltip>
 
                           {/* Note */}
