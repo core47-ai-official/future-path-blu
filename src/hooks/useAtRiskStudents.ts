@@ -14,6 +14,7 @@ export interface AtRiskStudent {
   student_id: string;
   name: string;
   email: string;
+  phone?: string | null;
   batch_name?: string;
   reasons: {
     type: AtRiskReason;
@@ -22,6 +23,8 @@ export interface AtRiskStudent {
   }[];
   severity: 'warning' | 'critical';
   resolved_at?: string;
+  first_flagged_at?: string;
+  days_at_risk?: number;
 }
 
 interface StudentRecord {
@@ -50,7 +53,7 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
       // 1. Get all active users who are students (not suspended)
       const { data: usersData, error: usersErr } = await supabase
         .from('users')
-        .select('id, full_name, email, last_login_at, status, lms_status')
+        .select('id, full_name, email, phone, last_login_at, status, lms_status')
         .eq('role', 'student')
         .neq('status', 'suspended')
         .eq('lms_status', 'active');
@@ -120,6 +123,7 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
             student_id: studentRec?.id || userId,
             name: user.full_name || 'Unknown',
             email: user.email || '',
+            phone: user.phone || null,
             batch_name: studentRec?.batch_id ? batchNameMap.get(studentRec.batch_id) : undefined,
             reasons: [],
             severity: 'warning',
@@ -265,19 +269,25 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
         s.severity = s.reasons.length >= 2 ? 'critical' : 'warning';
       }
 
-      // Sort: critical first
-      flaggedStudents.sort((a, b) => {
-        if (a.severity !== b.severity) return a.severity === 'critical' ? -1 : 1;
-        return b.reasons.length - a.reasons.length;
-      });
-
       // Log newly flagged students to activity logs for historical tracking
       await logNewFlags(flaggedStudents);
+
+      // Compute first_flagged_at + days_at_risk for currently flagged students
+      await enrichWithFirstFlagged(flaggedStudents);
+
+      // Sort: critical first, then by longest at-risk first
+      flaggedStudents.sort((a, b) => {
+        if (a.severity !== b.severity) return a.severity === 'critical' ? -1 : 1;
+        const aDays = a.days_at_risk ?? 0;
+        const bDays = b.days_at_risk ?? 0;
+        if (aDays !== bDays) return bDays - aDays;
+        return b.reasons.length - a.reasons.length;
+      });
 
       safeLogger.info('At-risk students detected:', { count: flaggedStudents.length });
       setStudents(flaggedStudents);
 
-      // Now compute resolved students
+      // Now compute resolved students with PER-REASON logic
       await fetchResolvedStudents(flaggedStudents);
     } catch (err) {
       console.error('Error fetching at-risk students:', err);
@@ -285,6 +295,45 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
       setLoading(false);
     }
   }, [rules, configured]);
+
+  const enrichWithFirstFlagged = async (currentlyFlagged: AtRiskStudent[]) => {
+    if (!currentlyFlagged.length) return;
+    try {
+      const userIds = currentlyFlagged.map(s => s.user_id);
+      const { data: flagsHistory } = await supabase
+        .from('user_activity_logs')
+        .select('user_id, occurred_at, metadata')
+        .in('user_id', userIds)
+        .eq('activity_type', 'at_risk_flagged')
+        .order('occurred_at', { ascending: true });
+
+      // Find earliest unresolved flag per user
+      const earliestMap = new Map<string, string>();
+      for (const flag of (flagsHistory || [])) {
+        const meta = flag.metadata as any;
+        // skip resolved flags when computing first_flagged
+        if (meta?.resolved_at) continue;
+        if (!earliestMap.has(flag.user_id)) {
+          earliestMap.set(flag.user_id, flag.occurred_at);
+        }
+      }
+
+      const now = Date.now();
+      for (const s of currentlyFlagged) {
+        const first = earliestMap.get(s.user_id);
+        if (first) {
+          s.first_flagged_at = first;
+          s.days_at_risk = Math.floor((now - new Date(first).getTime()) / 86400000);
+        } else {
+          // Just flagged now
+          s.first_flagged_at = new Date().toISOString();
+          s.days_at_risk = 0;
+        }
+      }
+    } catch (err) {
+      safeLogger.warn('Failed to enrich first-flagged dates:', err);
+    }
+  };
 
   const logNewFlags = async (currentlyFlagged: AtRiskStudent[]) => {
     if (!currentlyFlagged.length) return;
@@ -319,16 +368,20 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
 
   const fetchResolvedStudents = async (currentlyFlagged: AtRiskStudent[]) => {
     try {
-      const currentFlaggedIds = new Set(currentlyFlagged.map(s => s.user_id));
+      // Build map: userId -> Set of currently active reason types
+      const currentReasonsByUser = new Map<string, Set<AtRiskReason>>();
+      for (const s of currentlyFlagged) {
+        currentReasonsByUser.set(s.user_id, new Set(s.reasons.map(r => r.type)));
+      }
 
       // Get all historical at-risk flags from last 90 days
       const cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
       const { data: historicalFlags } = await supabase
         .from('user_activity_logs')
-        .select('user_id, metadata, created_at')
+        .select('user_id, metadata, occurred_at')
         .eq('activity_type', 'at_risk_flagged')
-        .gte('created_at', cutoff)
-        .order('created_at', { ascending: false });
+        .gte('occurred_at', cutoff)
+        .order('occurred_at', { ascending: false });
 
       if (!historicalFlags?.length) {
         setResolvedByTeam([]);
@@ -336,65 +389,85 @@ export const useAtRiskStudents = (rules: AtRiskRules, configured: boolean) => {
         return;
       }
 
-      // Find unique users who were flagged but are no longer at-risk
-      const resolvedUserIds = new Set<string>();
-      const resolvedMeta = new Map<string, any>();
+      // For each user, find their most recent flag — only consider resolved if
+      // EVERY original reason from that flag is no longer in current reasons
+      const candidateResolved = new Map<string, { reasons: AtRiskReason[]; severity: string; resolved_at: string }>();
+      const seenUsers = new Set<string>();
       for (const flag of historicalFlags) {
-        if (!currentFlaggedIds.has(flag.user_id) && !resolvedUserIds.has(flag.user_id)) {
-          resolvedUserIds.add(flag.user_id);
-          resolvedMeta.set(flag.user_id, {
-            reasons: (flag.metadata as any)?.reasons || [],
-            severity: (flag.metadata as any)?.severity || 'warning',
-            resolved_at: flag.created_at,
+        if (seenUsers.has(flag.user_id)) continue;
+        seenUsers.add(flag.user_id);
+
+        const meta = flag.metadata as any;
+        const originalReasons: AtRiskReason[] = meta?.reasons || [];
+        if (originalReasons.length === 0) continue;
+
+        const currentReasons = currentReasonsByUser.get(flag.user_id) || new Set();
+
+        // Per-reason check: all original reasons must be cleared
+        const allCleared = originalReasons.every(r => !currentReasons.has(r));
+        if (allCleared) {
+          candidateResolved.set(flag.user_id, {
+            reasons: originalReasons,
+            severity: meta?.severity || 'warning',
+            resolved_at: flag.occurred_at,
           });
         }
       }
 
-      if (resolvedUserIds.size === 0) {
+      if (candidateResolved.size === 0) {
         setResolvedByTeam([]);
         setResolvedByStudent([]);
         return;
       }
 
-      const resolvedIds = [...resolvedUserIds];
+      const resolvedIds = [...candidateResolved.keys()];
 
       // Get user details for resolved students
       const { data: resolvedUsers } = await supabase
         .from('users')
-        .select('id, full_name, email')
+        .select('id, full_name, email, phone')
         .in('id', resolvedIds);
 
-      // Check which resolved students had admin notes (At-Risk Note)
+      // Check team intervention: admin notes added AFTER the user was first flagged
+      // and BEFORE/AROUND resolution time (i.e. in the at-risk window)
       const { data: adminNotes } = await supabase
         .from('user_activity_logs')
-        .select('user_id')
+        .select('user_id, occurred_at, metadata')
         .eq('activity_type', 'admin_note')
         .in('user_id', resolvedIds)
-        .like('metadata->>note', '%[At-Risk Note]%');
+        .like('metadata->>note', '%[At-Risk Note]%')
+        .gte('occurred_at', cutoff);
 
-      const notedStudentIds = new Set((adminNotes || []).map(n => n.user_id));
+      // Build map: userId -> latest at-risk note timestamp (within window)
+      const noteByUser = new Map<string, string>();
+      for (const n of (adminNotes || [])) {
+        if (!noteByUser.has(n.user_id)) {
+          noteByUser.set(n.user_id, n.occurred_at);
+        }
+      }
 
       const teamResolved: AtRiskStudent[] = [];
       const studentResolved: AtRiskStudent[] = [];
 
       for (const user of (resolvedUsers || [])) {
-        const meta = resolvedMeta.get(user.id);
-        const reasonTypes: AtRiskReason[] = meta?.reasons || [];
+        const meta = candidateResolved.get(user.id)!;
+        const reasonTypes: AtRiskReason[] = meta.reasons;
         const entry: AtRiskStudent = {
           user_id: user.id,
           student_id: user.id,
           name: user.full_name || 'Unknown',
           email: user.email || '',
+          phone: (user as any).phone || null,
           reasons: reasonTypes.map(type => ({
             type,
-            label: type.replace('_', ' '),
+            label: type.replace(/_/g, ' '),
             detail: 'Resolved',
           })),
-          severity: meta?.severity || 'warning',
-          resolved_at: meta?.resolved_at,
+          severity: meta.severity as 'warning' | 'critical',
+          resolved_at: meta.resolved_at,
         };
 
-        if (notedStudentIds.has(user.id)) {
+        if (noteByUser.has(user.id)) {
           teamResolved.push(entry);
         } else {
           studentResolved.push(entry);
