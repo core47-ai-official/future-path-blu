@@ -517,7 +517,7 @@ function StudentTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((student) => {
+              {paginated.map((student) => {
                 const mentor = mentorMap.get(student.user_id) || null;
                 const aging = getDaysAtRiskBadge(student.days_at_risk);
 
