@@ -450,7 +450,7 @@ function StudentTable({
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const filtered = students
+  const filtered = useMemo(() => students
     .filter(s => {
       const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase()) ||
         s.email.toLowerCase().includes(search.toLowerCase()) ||
@@ -464,7 +464,24 @@ function StudentTable({
       const bDays = b.days_at_risk ?? 0;
       if (sortOrder === 'oldest') return aDays - bDays;
       return bDays - aDays;
-    });
+    }), [students, search, severityFilter, sortOrder]);
+
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+
+  // Reset to first page when filters change or list shrinks below current page
+  useEffect(() => {
+    setPage(1);
+  }, [search, severityFilter, sortOrder]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paginated = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
+  );
 
   if (loading) {
     return <div className="text-center py-12 text-muted-foreground">Loading...</div>;
