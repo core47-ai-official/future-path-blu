@@ -10,7 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown, CheckCircle, Users, Mail, MessageCircle, ExternalLink, BellRing, UserPlus, Clock, TrendingUp, Activity } from 'lucide-react';
+import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown, CheckCircle, Users, Mail, MessageCircle, ExternalLink, BellRing, UserPlus, Clock, TrendingUp, Activity, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const PAGE_SIZE = 25;
 import { useAtRiskRules, AtRiskRules } from '@/hooks/useAtRiskRules';
 import { useAtRiskStudents, AtRiskReason, AtRiskStudent } from '@/hooks/useAtRiskStudents';
 import { useAtRiskMentors, MentorInfo } from '@/hooks/useAtRiskMentors';
@@ -448,7 +450,7 @@ function StudentTable({
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const filtered = students
+  const filtered = useMemo(() => students
     .filter(s => {
       const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase()) ||
         s.email.toLowerCase().includes(search.toLowerCase()) ||
@@ -462,7 +464,24 @@ function StudentTable({
       const bDays = b.days_at_risk ?? 0;
       if (sortOrder === 'oldest') return aDays - bDays;
       return bDays - aDays;
-    });
+    }), [students, search, severityFilter, sortOrder]);
+
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+
+  // Reset to first page when filters change or list shrinks below current page
+  useEffect(() => {
+    setPage(1);
+  }, [search, severityFilter, sortOrder]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const paginated = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
+  );
 
   if (loading) {
     return <div className="text-center py-12 text-muted-foreground">Loading...</div>;
@@ -498,7 +517,7 @@ function StudentTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((student) => {
+              {paginated.map((student) => {
                 const mentor = mentorMap.get(student.user_id) || null;
                 const aging = getDaysAtRiskBadge(student.days_at_risk);
 
@@ -680,6 +699,43 @@ function StudentTable({
             </TableBody>
           </Table>
         </CardContent>
+        {filtered.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm">
+            <div className="text-muted-foreground">
+              Showing <span className="font-medium text-foreground">{(page - 1) * PAGE_SIZE + 1}</span>
+              {'–'}
+              <span className="font-medium text-foreground">{Math.min(page * PAGE_SIZE, filtered.length)}</span>
+              {' of '}
+              <span className="font-medium text-foreground">{filtered.length}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="h-8 gap-1"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Prev
+              </Button>
+              <span className="text-muted-foreground">
+                Page <span className="font-medium text-foreground">{page}</span> of{' '}
+                <span className="font-medium text-foreground">{totalPages}</span>
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="h-8 gap-1"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
     </TooltipProvider>
   );
