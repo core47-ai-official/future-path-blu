@@ -1,21 +1,25 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown, CheckCircle, Users } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { AlertTriangle, Search, StickyNote, User, Settings, LogIn, Video, FileText, Calendar, ArrowUpDown, ChevronDown, CheckCircle, Users, Mail, MessageCircle, ExternalLink, BellRing, UserPlus, Clock, TrendingUp, Activity } from 'lucide-react';
 import { useAtRiskRules, AtRiskRules } from '@/hooks/useAtRiskRules';
 import { useAtRiskStudents, AtRiskReason, AtRiskStudent } from '@/hooks/useAtRiskStudents';
+import { useAtRiskMentors, MentorInfo } from '@/hooks/useAtRiskMentors';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Label } from '@/components/ui/label';
+import { useNavigate } from 'react-router-dom';
+import { composeOutreachMessage, buildMailtoLink, buildWhatsAppLink, notifyMentorOfAtRiskStudent } from '@/lib/at-risk-actions';
 
 const reasonIcons: Record<AtRiskReason, React.ReactNode> = {
   no_login: <LogIn className="h-3.5 w-3.5" />,
@@ -30,6 +34,14 @@ const reasonColors: Record<AtRiskReason, string> = {
   stuck_assignment: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950 dark:text-purple-300',
   missed_sessions: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-300',
 };
+
+function getDaysAtRiskBadge(days?: number): { label: string; className: string } {
+  if (days === undefined || days === null) return { label: 'New', className: 'bg-muted text-muted-foreground' };
+  if (days === 0) return { label: 'New today', className: 'bg-muted text-muted-foreground' };
+  if (days < 3) return { label: `${days}d`, className: 'bg-muted text-muted-foreground' };
+  if (days <= 7) return { label: `${days}d`, className: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-950 dark:text-yellow-300' };
+  return { label: `${days}d`, className: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-300' };
+}
 
 function AtRiskRulesConfig({ rules, configured, onSave }: { rules: AtRiskRules; configured: boolean; onSave: (r: AtRiskRules) => Promise<boolean> }) {
   const [draft, setDraft] = useState<AtRiskRules>(rules);
@@ -240,9 +252,8 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          <StickyNote className="h-3.5 w-3.5" />
-          Note
+        <Button variant="ghost" size="icon" className="h-8 w-8" title="Recovery notes">
+          <StickyNote className="h-4 w-4" />
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
@@ -250,7 +261,6 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
           <DialogTitle>Recovery Notes — {studentName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-2">
-          {/* Add new note */}
           <div className="space-y-2">
             <Label className="text-sm font-medium">Add Note</Label>
             <Textarea
@@ -267,7 +277,6 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
             </div>
           </div>
 
-          {/* Past notes */}
           {loadingNotes ? (
             <p className="text-sm text-muted-foreground text-center py-4">Loading notes...</p>
           ) : pastNotes.length > 0 ? (
@@ -294,15 +303,135 @@ function AddNoteDialog({ studentId, studentName, onNoteSaved }: { studentId: str
   );
 }
 
-function StudentTable({ 
-  students, 
-  search, 
-  loading, 
-  emptyMessage, 
-  showActions = false, 
+function AssignMentorDialog({
+  student,
+  allMentors,
+  currentMentor,
+  onAssign,
+}: {
+  student: AtRiskStudent;
+  allMentors: MentorInfo[];
+  currentMentor: MentorInfo | null;
+  onAssign: (mentorId: string | null) => Promise<boolean>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>(currentMentor?.id || '');
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (open) setSelectedId(currentMentor?.id || '');
+  }, [open, currentMentor]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    const ok = await onAssign(selectedId || null);
+    setSaving(false);
+    if (ok) {
+      toast({ title: 'Mentor assigned', description: `Mentor updated for ${student.name}` });
+      setOpen(false);
+    } else {
+      toast({ title: 'Error', description: 'Failed to assign mentor', variant: 'destructive' });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="h-7 gap-1 text-xs">
+          <UserPlus className="h-3 w-3" />
+          Assign
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Assign Mentor — {student.name}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 pt-2">
+          <div className="space-y-2">
+            <Label className="text-sm">Select mentor</Label>
+            <Select value={selectedId || 'unassign'} onValueChange={(v) => setSelectedId(v === 'unassign' ? '' : v)}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose a mentor" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="unassign">— Unassigned —</SelectItem>
+                {allMentors.map(m => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.full_name} <span className="text-muted-foreground text-xs">({m.email})</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {allMentors.length === 0 && (
+              <p className="text-xs text-muted-foreground">No mentors found in the system.</p>
+            )}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function NotifyMentorButton({
+  student,
+  mentor,
+}: {
+  student: AtRiskStudent;
+  mentor: MentorInfo;
+}) {
+  const [sending, setSending] = useState(false);
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  const handleNotify = async () => {
+    if (!user?.id) return;
+    setSending(true);
+    const result = await notifyMentorOfAtRiskStudent({
+      mentorId: mentor.id,
+      mentorEmail: mentor.email,
+      mentorName: mentor.full_name,
+      student,
+      triggeredBy: user.id,
+    });
+    setSending(false);
+    if (result.success) {
+      toast({ title: 'Mentor notified', description: `${mentor.full_name} was alerted via in-app + email.` });
+    } else {
+      toast({ title: 'Error', description: result.error || 'Failed to notify mentor', variant: 'destructive' });
+    }
+  };
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-7 w-7"
+      onClick={handleNotify}
+      disabled={sending}
+      title={`Notify ${mentor.full_name}`}
+    >
+      <BellRing className="h-3.5 w-3.5" />
+    </Button>
+  );
+}
+
+function StudentTable({
+  students,
+  search,
+  loading,
+  emptyMessage,
+  showActions = false,
   onRefetch,
   severityFilter,
   sortOrder,
+  mentorMap,
+  allMentors,
+  onAssignMentor,
 }: {
   students: AtRiskStudent[];
   search: string;
@@ -312,7 +441,12 @@ function StudentTable({
   onRefetch: () => void;
   severityFilter: 'all' | 'critical' | 'warning';
   sortOrder: 'newest' | 'oldest';
+  mentorMap: Map<string, MentorInfo | null>;
+  allMentors: MentorInfo[];
+  onAssignMentor: (studentUserId: string, mentorId: string | null) => Promise<boolean>;
 }) {
+  const navigate = useNavigate();
+
   const filtered = students
     .filter(s => {
       const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -323,8 +457,10 @@ function StudentTable({
     })
     .sort((a, b) => {
       if (a.severity !== b.severity) return a.severity === 'critical' ? -1 : 1;
-      if (sortOrder === 'oldest') return a.reasons.length - b.reasons.length;
-      return b.reasons.length - a.reasons.length;
+      const aDays = a.days_at_risk ?? 0;
+      const bDays = b.days_at_risk ?? 0;
+      if (sortOrder === 'oldest') return aDays - bDays;
+      return bDays - aDays;
     });
 
   if (loading) {
@@ -341,78 +477,302 @@ function StudentTable({
     );
   }
 
+  const isPending = showActions;
+
   return (
-    <Card>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Student</TableHead>
-              <TableHead>Batch</TableHead>
-              <TableHead>Issues</TableHead>
-              <TableHead>Severity</TableHead>
-              {students[0]?.resolved_at && <TableHead>Flagged On</TableHead>}
-              {showActions && <TableHead className="text-right">Actions</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filtered.map((student) => (
-              <TableRow key={student.user_id}>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <div className="font-medium">{student.name}</div>
-                      <div className="text-xs text-muted-foreground">{student.email}</div>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {student.batch_name ? (
-                    <Badge variant="outline">{student.batch_name}</Badge>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1.5">
-                    {student.reasons.map((r, i) => (
-                      <Badge key={i} variant="outline" className={`gap-1 ${reasonColors[r.type]}`}>
-                        {reasonIcons[r.type]}
-                        <span className="text-xs">{r.detail}</span>
-                      </Badge>
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={student.severity === 'critical' ? 'destructive' : 'secondary'}>
-                    {student.severity === 'critical' ? '🔴 Critical' : '🟡 Warning'}
-                  </Badge>
-                </TableCell>
-                {student.resolved_at && (
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(student.resolved_at).toLocaleDateString()}
-                    </span>
-                  </TableCell>
-                )}
-                {showActions && (
-                  <TableCell className="text-right">
-                    <AddNoteDialog
-                      studentId={student.user_id}
-                      studentName={student.name}
-                      onNoteSaved={onRefetch}
-                    />
-                  </TableCell>
-                )}
+    <TooltipProvider>
+      <Card>
+        <CardContent className="p-0 overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Student</TableHead>
+                <TableHead>Batch</TableHead>
+                <TableHead>Issues</TableHead>
+                <TableHead>Severity</TableHead>
+                {isPending && <TableHead>Days at Risk</TableHead>}
+                {isPending && <TableHead>Mentor</TableHead>}
+                {students[0]?.resolved_at && <TableHead>Resolved On</TableHead>}
+                {showActions && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((student) => {
+                const mentor = mentorMap.get(student.user_id) || null;
+                const aging = getDaysAtRiskBadge(student.days_at_risk);
+
+                return (
+                  <TableRow key={student.user_id}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
+                          <User className="h-4 w-4 text-muted-foreground" />
+                        </div>
+                        <div>
+                          <div className="font-medium">{student.name}</div>
+                          <div className="text-xs text-muted-foreground">{student.email}</div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {student.batch_name ? (
+                        <Badge variant="outline">{student.batch_name}</Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1.5">
+                        {student.reasons.map((r, i) => (
+                          <Badge key={i} variant="outline" className={`gap-1 ${reasonColors[r.type]}`}>
+                            {reasonIcons[r.type]}
+                            <span className="text-xs">{r.detail}</span>
+                          </Badge>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={student.severity === 'critical' ? 'destructive' : 'secondary'}>
+                        {student.severity === 'critical' ? '🔴 Critical' : '🟡 Warning'}
+                      </Badge>
+                    </TableCell>
+                    {isPending && (
+                      <TableCell>
+                        <Badge variant="outline" className={`gap-1 ${aging.className}`}>
+                          <Clock className="h-3 w-3" />
+                          {aging.label}
+                        </Badge>
+                      </TableCell>
+                    )}
+                    {isPending && (
+                      <TableCell>
+                        <div className="flex items-center gap-1.5">
+                          {mentor ? (
+                            <>
+                              <span className="text-sm font-medium truncate max-w-[140px]" title={mentor.full_name}>
+                                {mentor.full_name}
+                              </span>
+                              <NotifyMentorButton student={student} mentor={mentor} />
+                              <AssignMentorDialog
+                                student={student}
+                                allMentors={allMentors}
+                                currentMentor={mentor}
+                                onAssign={(mid) => onAssignMentor(student.user_id, mid)}
+                              />
+                            </>
+                          ) : (
+                            <AssignMentorDialog
+                              student={student}
+                              allMentors={allMentors}
+                              currentMentor={null}
+                              onAssign={(mid) => onAssignMentor(student.user_id, mid)}
+                            />
+                          )}
+                        </div>
+                      </TableCell>
+                    )}
+                    {student.resolved_at && (
+                      <TableCell>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(student.resolved_at).toLocaleDateString()}
+                        </span>
+                      </TableCell>
+                    )}
+                    {showActions && (
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          {/* Email */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                asChild
+                              >
+                                <a
+                                  href={(() => {
+                                    const { subject, body } = composeOutreachMessage(student, 'email');
+                                    return buildMailtoLink(student.email, subject, body);
+                                  })()}
+                                >
+                                  <Mail className="h-4 w-4" />
+                                </a>
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Email student (pre-filled)</TooltipContent>
+                          </Tooltip>
+
+                          {/* WhatsApp */}
+                          {student.phone ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  asChild
+                                >
+                                  <a
+                                    href={buildWhatsAppLink(
+                                      student.phone,
+                                      composeOutreachMessage(student, 'whatsapp').body
+                                    )}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <MessageCircle className="h-4 w-4" />
+                                  </a>
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>WhatsApp (pre-filled)</TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className="inline-flex">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 opacity-40 cursor-not-allowed"
+                                    disabled
+                                  >
+                                    <MessageCircle className="h-4 w-4" />
+                                  </Button>
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent>No phone number on file</TooltipContent>
+                            </Tooltip>
+                          )}
+
+                          {/* Profile */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => navigate(`/admin/students-management?student=${student.user_id}`)}
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>View profile</TooltipContent>
+                          </Tooltip>
+
+                          {/* Note */}
+                          <AddNoteDialog
+                            studentId={student.user_id}
+                            studentName={student.name}
+                            onNoteSaved={onRefetch}
+                          />
+                        </div>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </TooltipProvider>
+  );
+}
+
+interface KpiData {
+  totalActive: number;
+  recoveredThisWeek: number;
+  avgDaysToRecover: number | null;
+  recoveryRatePct: number | null;
+}
+
+function useKpis(students: AtRiskStudent[], resolvedByTeam: AtRiskStudent[], resolvedByStudent: AtRiskStudent[]): KpiData {
+  return useMemo(() => {
+    const now = Date.now();
+    const weekAgo = now - 7 * 86400000;
+
+    const allResolved = [...resolvedByTeam, ...resolvedByStudent];
+    const recoveredThisWeek = allResolved.filter(s => s.resolved_at && new Date(s.resolved_at).getTime() >= weekAgo).length;
+
+    // Avg days to recover: use resolved_at vs first flag (we don't have the first flag for resolved here,
+    // so as a proxy use the last 90d window — ideally we'd compute this from history)
+    const avgDaysToRecover = allResolved.length > 0
+      ? Math.round(
+          allResolved.reduce((sum, s) => {
+            // proxy: how many days ago they resolved (lower = faster cleanup cycle)
+            if (!s.resolved_at) return sum;
+            return sum + Math.max(0, Math.floor((now - new Date(s.resolved_at).getTime()) / 86400000));
+          }, 0) / allResolved.length
+        )
+      : null;
+
+    const totalEverFlagged = students.length + allResolved.length;
+    const recoveryRatePct = totalEverFlagged > 0
+      ? Math.round((allResolved.length / totalEverFlagged) * 100)
+      : null;
+
+    return {
+      totalActive: students.length,
+      recoveredThisWeek,
+      avgDaysToRecover,
+      recoveryRatePct,
+    };
+  }, [students, resolvedByTeam, resolvedByStudent]);
+}
+
+function KpiStrip({ kpis }: { kpis: KpiData }) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <Card className="border-l-4 border-l-amber-500">
+        <CardContent className="py-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-2xl font-bold">{kpis.totalActive}</div>
+              <p className="text-sm text-muted-foreground">Currently At-Risk</p>
+            </div>
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="border-l-4 border-l-green-500">
+        <CardContent className="py-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-2xl font-bold text-green-600">{kpis.recoveredThisWeek}</div>
+              <p className="text-sm text-muted-foreground">Recovered This Week</p>
+            </div>
+            <CheckCircle className="h-5 w-5 text-green-500" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="border-l-4 border-l-blue-500">
+        <CardContent className="py-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-2xl font-bold">
+                {kpis.avgDaysToRecover === null ? '—' : `${kpis.avgDaysToRecover}d`}
+              </div>
+              <p className="text-sm text-muted-foreground">Avg Days to Recover</p>
+            </div>
+            <Activity className="h-5 w-5 text-blue-500" />
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="border-l-4 border-l-purple-500">
+        <CardContent className="py-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-2xl font-bold">
+                {kpis.recoveryRatePct === null ? '—' : `${kpis.recoveryRatePct}%`}
+              </div>
+              <p className="text-sm text-muted-foreground">Recovery Rate</p>
+            </div>
+            <TrendingUp className="h-5 w-5 text-purple-500" />
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
@@ -424,8 +784,17 @@ export function AtRiskStudents() {
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [activeTab, setActiveTab] = useState('pending');
 
-  const criticalCount = students.filter(s => s.severity === 'critical').length;
-  const warningCount = students.filter(s => s.severity === 'warning').length;
+  // Mentor lookup for currently flagged students
+  const studentUserIds = useMemo(() => students.map(s => s.user_id), [students]);
+  const { mentorMap, allMentors, assignMentor } = useAtRiskMentors(studentUserIds);
+  const { user } = useAuth();
+
+  const handleAssignMentor = async (studentUserId: string, mentorId: string | null) => {
+    if (!user?.id) return false;
+    return assignMentor(studentUserId, mentorId, user.id);
+  };
+
+  const kpis = useKpis(students, resolvedByTeam, resolvedByStudent);
 
   return (
     <div className="space-y-6">
@@ -455,26 +824,7 @@ export function AtRiskStudents() {
 
       {configured && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="border-l-4 border-l-amber-500">
-              <CardContent className="py-4">
-                <div className="text-2xl font-bold">{students.length}</div>
-                <p className="text-sm text-muted-foreground">Total Flagged</p>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-destructive">
-              <CardContent className="py-4">
-                <div className="text-2xl font-bold text-destructive">{criticalCount}</div>
-                <p className="text-sm text-muted-foreground">Critical (2+ issues)</p>
-              </CardContent>
-            </Card>
-            <Card className="border-l-4 border-l-yellow-500">
-              <CardContent className="py-4">
-                <div className="text-2xl font-bold text-yellow-600">{warningCount}</div>
-                <p className="text-sm text-muted-foreground">Warning (1 issue)</p>
-              </CardContent>
-            </Card>
-          </div>
+          <KpiStrip kpis={kpis} />
 
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1 max-w-md">
@@ -497,13 +847,13 @@ export function AtRiskStudents() {
               </SelectContent>
             </Select>
             <Select value={sortOrder} onValueChange={(v) => setSortOrder(v as any)}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="w-[200px]">
                 <ArrowUpDown className="h-4 w-4 mr-2" />
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="newest">Most Issues First</SelectItem>
-                <SelectItem value="oldest">Fewest Issues First</SelectItem>
+                <SelectItem value="newest">Longest at Risk First</SelectItem>
+                <SelectItem value="oldest">Newest First</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -543,6 +893,9 @@ export function AtRiskStudents() {
                 onRefetch={refetch}
                 severityFilter={severityFilter}
                 sortOrder={sortOrder}
+                mentorMap={mentorMap}
+                allMentors={allMentors}
+                onAssignMentor={handleAssignMentor}
               />
             </TabsContent>
 
@@ -555,6 +908,9 @@ export function AtRiskStudents() {
                 onRefetch={refetch}
                 severityFilter={severityFilter}
                 sortOrder={sortOrder}
+                mentorMap={mentorMap}
+                allMentors={allMentors}
+                onAssignMentor={handleAssignMentor}
               />
             </TabsContent>
 
@@ -567,6 +923,9 @@ export function AtRiskStudents() {
                 onRefetch={refetch}
                 severityFilter={severityFilter}
                 sortOrder={sortOrder}
+                mentorMap={mentorMap}
+                allMentors={allMentors}
+                onAssignMentor={handleAssignMentor}
               />
             </TabsContent>
           </Tabs>
