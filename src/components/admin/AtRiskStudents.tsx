@@ -446,6 +446,7 @@ function StudentTable({
   onAssignMentor: (studentUserId: string, mentorId: string | null) => Promise<boolean>;
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const filtered = students
     .filter(s => {
