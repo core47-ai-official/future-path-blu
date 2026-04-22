@@ -699,6 +699,43 @@ function StudentTable({
             </TableBody>
           </Table>
         </CardContent>
+        {filtered.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm">
+            <div className="text-muted-foreground">
+              Showing <span className="font-medium text-foreground">{(page - 1) * PAGE_SIZE + 1}</span>
+              {'–'}
+              <span className="font-medium text-foreground">{Math.min(page * PAGE_SIZE, filtered.length)}</span>
+              {' of '}
+              <span className="font-medium text-foreground">{filtered.length}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="h-8 gap-1"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Prev
+              </Button>
+              <span className="text-muted-foreground">
+                Page <span className="font-medium text-foreground">{page}</span> of{' '}
+                <span className="font-medium text-foreground">{totalPages}</span>
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="h-8 gap-1"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
     </TooltipProvider>
   );
