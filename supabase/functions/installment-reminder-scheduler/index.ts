@@ -564,9 +564,28 @@ serve(async (req) => {
 
           console.log(`Marked installment ${invoice.installment_number} as due for student ${studentName}`);
         }
-        // First reminder — send email BEFORE marking flag (retry-safe)
+        // First reminder — IDEMPOTENT: claim the flag atomically BEFORE sending email.
+        // If another concurrent run already claimed it, updated rows = 0 and we skip.
         else if (today >= firstReminderDate && !invoice.first_reminder_sent) {
-          let emailSent = false;
+          const { data: claimed, error: claimError } = await supabaseAdmin
+            .from('invoices')
+            .update({
+              first_reminder_sent: true,
+              first_reminder_sent_at: new Date().toISOString()
+            })
+            .eq('id', invoice.id)
+            .eq('first_reminder_sent', false)
+            .select('id');
+
+          if (claimError) {
+            console.error(`[Skip] Failed to claim first-reminder flag for invoice ${invoice.id}:`, claimError.message);
+            continue;
+          }
+          if (!claimed || claimed.length === 0) {
+            console.log(`[Skip] First reminder for invoice ${invoice.id} already claimed by another run`);
+            continue;
+          }
+
           try {
             const pdfBuffer = await safeGeneratePDF(invoice, currency, companyDetails, paymentMethods, dueDate, studentName, studentEmail);
 
@@ -594,23 +613,10 @@ serve(async (req) => {
               installmentNumber: invoice.installment_number,
               billingCc,
             });
-            emailSent = true;
+            console.log(`First reminder sent for installment ${invoice.installment_number} to ${studentName}`);
           } catch (emailError) {
             console.error(`[Email FAILED] First reminder for installment #${invoice.installment_number} to ${studentEmail}:`, emailError.message);
-          }
-
-          // Only mark as sent if email succeeded — allows retry on next run
-          if (emailSent) {
-            await supabaseAdmin
-              .from('invoices')
-              .update({ 
-                first_reminder_sent: true,
-                first_reminder_sent_at: new Date().toISOString()
-              })
-              .eq('id', invoice.id);
-            console.log(`First reminder sent and flagged for installment ${invoice.installment_number} to ${studentName}`);
-          } else {
-            console.warn(`[Retry] First reminder for installment #${invoice.installment_number} will be retried on next run`);
+            // Note: flag stays set to prevent duplicate sends. Admin can manually resend via the invoice resend UI if needed.
           }
 
           await createInstallmentNotification(
