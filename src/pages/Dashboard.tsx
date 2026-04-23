@@ -230,7 +230,7 @@ const Dashboard = ({ user }: { user?: any }) => {
       // Get assignments not yet submitted - simplified for new schema
       const { data: allAssignments } = await supabase
         .from('assignments')
-        .select('*')
+        .select('id, name, description, due_days, recording_id')
         .order('name');
 
       const { data: userSubmissions } = await supabase

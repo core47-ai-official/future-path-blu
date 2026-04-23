@@ -48,6 +48,18 @@ export function useSafeNavigation() {
   };
   
   const safeNavigateWithReload = (path: string) => {
+    // Validate path is same-origin to prevent open-redirect.
+    // Only allow paths starting with "/" and not "//" (protocol-relative).
+    const isSafeInternalPath =
+      typeof path === 'string' &&
+      path.startsWith('/') &&
+      !path.startsWith('//');
+
+    if (!isSafeInternalPath) {
+      safeLogger.warn('safeNavigateWithReload: blocked unsafe path', { path });
+      return;
+    }
+
     if (isFeatureEnabled('REPLACE_WINDOW_RELOAD')) {
       MigrationMonitor.trackMetric('navigation', 'react_router_navigate', { path });
       navigate(path);
