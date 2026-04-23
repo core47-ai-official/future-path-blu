@@ -1907,9 +1907,11 @@ export function StudentsManagement() {
       return;
     }
     try {
-      const passwordUpdate = passwordType === 'temp'
-        ? { password_display: newPassword, is_temp_password: true, updated_at: new Date().toISOString() }
-        : { password_display: newPassword, is_temp_password: false, updated_at: new Date().toISOString() };
+      const passwordUpdate = {
+        password_display: newPassword,
+        is_temp_password: passwordType === 'temp',
+        updated_at: new Date().toISOString(),
+      };
       const {
         error
       } = await supabase.from('users').update(passwordUpdate).eq('id', selectedStudentForPassword.id);
