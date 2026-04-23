@@ -480,7 +480,7 @@ const SuccessPartner = ({
   const handleSendMessage = useCallback(async () => {
     // Prevent double-sends: block if already loading or message is empty
     if (!message.trim() || isLoading) {
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         safeLogger.warn('Success Partner: Message sending blocked', {
           messageEmpty: !message.trim(),
           isLoading

@@ -59,7 +59,7 @@ export function handleFormError(
  * Provides detailed errors in development, user-friendly in production
  */
 export function createSafeError(message: string, originalError?: any): Error {
-  const isDevelopment = process.env.NODE_ENV === 'development';
+  const isDevelopment = import.meta.env.DEV;
   
   if (isDevelopment && originalError) {
     return new Error(`${message}: ${originalError.message || originalError}`);

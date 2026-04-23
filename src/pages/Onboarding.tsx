@@ -178,7 +178,7 @@ const Onboarding = ({
   const handleQuestionnaireComplete = async (responses: QuestionnaireResponse[]) => {
     setSubmitting(true);
     
-    let timeoutId: NodeJS.Timeout | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     let retryCount = 0;
     const maxRetries = 2;
     
@@ -464,7 +464,7 @@ const Onboarding = ({
     );
   }
   
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log('Onboarding: About to render questionnaire', {
       questionCount: questions.length, 
       submitting, 

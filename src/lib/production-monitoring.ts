@@ -11,7 +11,7 @@ interface MonitoringService {
 }
 
 class ProductionMonitoring implements MonitoringService {
-  private isDevelopment = process.env.NODE_ENV === 'development';
+  private isDevelopment = import.meta.env.DEV;
 
   captureError(error: Error, context?: Record<string, any>): void {
     if (this.isDevelopment) {

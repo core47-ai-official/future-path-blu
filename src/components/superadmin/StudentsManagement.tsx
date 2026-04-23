@@ -1907,12 +1907,12 @@ export function StudentsManagement() {
       return;
     }
     try {
-      const updateField = passwordType === 'temp' ? 'temp_password' : 'lms_password';
+      const passwordUpdate = passwordType === 'temp'
+        ? { password_display: newPassword, is_temp_password: true, updated_at: new Date().toISOString() }
+        : { password_display: newPassword, is_temp_password: false, updated_at: new Date().toISOString() };
       const {
         error
-      } = await supabase.from('users').update({
-        [updateField]: newPassword
-      }).eq('id', selectedStudentForPassword.id);
+      } = await supabase.from('users').update(passwordUpdate).eq('id', selectedStudentForPassword.id);
       if (error) throw error;
       toast({
         title: "Success",

@@ -13,7 +13,7 @@ export const StudentQuestionnaireForm: React.FC<StudentQuestionnaireFormProps> =
   onComplete,
   isLoading = false
 }) => {
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log('StudentQuestionnaireForm: Rendering with', { 
       questionCount: questions?.length || 0, 
       hasQuestions: !!questions,

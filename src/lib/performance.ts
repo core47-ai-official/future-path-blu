@@ -87,7 +87,7 @@ export const measureCLS = () => {
 
 // Initialize all performance measurements
 export const initPerformanceMonitoring = () => {
-  if (process.env.NODE_ENV === 'production') {
+  if (import.meta.env.PROD) {
     measurePageLoad();
     measureLCP();
     measureFID();
