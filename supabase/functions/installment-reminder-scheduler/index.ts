@@ -308,24 +308,37 @@ serve(async (req) => {
       }
 
       for (const invoice of scheduledInvoices || []) {
-        await supabaseAdmin
+        // IDEMPOTENCY: Atomic status flip — only proceed if WE successfully transitioned scheduled→pending.
+        // If another concurrent run already flipped it, updated rows = 0 and we skip the email entirely.
+        const { data: flipped, error: flipError } = await supabaseAdmin
           .from('invoices')
           .update({ status: 'pending' })
-          .eq('id', invoice.id);
+          .eq('id', invoice.id)
+          .eq('status', 'scheduled')
+          .select('id');
+
+        if (flipError) {
+          console.error(`[Skip] Failed to flip invoice ${invoice.id} to pending:`, flipError.message);
+          continue;
+        }
+        if (!flipped || flipped.length === 0) {
+          console.log(`[Skip] Invoice ${invoice.id} already transitioned by another run — skipping issue email`);
+          continue;
+        }
 
         // Send branded issue email
-        try {
-          const studentEmail = invoice.students.users.email;
-          const studentName = invoice.students.users.full_name;
-          const studentDisplayId = invoice.students.student_id || invoice.students.id;
-          const dueDate = new Date(invoice.extended_due_date || invoice.due_date).toLocaleDateString();
-          const enrollmentName = invoice.course_id
-            ? courseMap.get(invoice.course_id) || 'Course'
-            : invoice.pathway_id
-              ? pathwayMap.get(invoice.pathway_id) || 'Pathway'
-              : 'Enrollment';
-          const invoiceNumber = `INV-${studentDisplayId}-${invoice.installment_number}`;
+        const studentEmail = invoice.students.users.email;
+        const studentName = invoice.students.users.full_name;
+        const studentDisplayId = invoice.students.student_id || invoice.students.id;
+        const dueDate = new Date(invoice.extended_due_date || invoice.due_date).toLocaleDateString();
+        const enrollmentName = invoice.course_id
+          ? courseMap.get(invoice.course_id) || 'Course'
+          : invoice.pathway_id
+            ? pathwayMap.get(invoice.pathway_id) || 'Pathway'
+            : 'Enrollment';
+        const invoiceNumber = `INV-${studentDisplayId}-${invoice.installment_number}`;
 
+        try {
           const pdfBuffer = await safeGeneratePDF(invoice, currency, companyDetails, paymentMethods, dueDate, studentName, studentEmail);
 
           const brandedHtml = generateBrandedInvoiceHtml({
@@ -358,7 +371,7 @@ serve(async (req) => {
             billingCc,
           });
         } catch (emailError) {
-          console.error(`[Email FAILED] Issue email for installment #${invoice.installment_number} to ${invoice.students.users.email}:`, emailError.message);
+          console.error(`[Email FAILED] Issue email for installment #${invoice.installment_number} to ${studentEmail}:`, emailError.message);
         }
 
         await createInstallmentNotification(
@@ -371,7 +384,7 @@ serve(async (req) => {
           studentDisplayId
         );
 
-        console.log(`Issued installment ${invoice.installment_number} for student ${invoice.students.users.full_name}`);
+        console.log(`Issued installment ${invoice.installment_number} for student ${studentName}`);
       }
     }
 
