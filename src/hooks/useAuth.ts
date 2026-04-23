@@ -60,22 +60,35 @@ export const useAuth = () => {
     }
   };
 
-// Set up activity tracking (with throttling)
+// Set up activity tracking (with throttling + visibility-aware)
 useEffect(() => {
   if (!user?.id) return;
 
   const lastActivityRef = { current: 0 } as { current: number };
   const touch = () => { lastActivityRef.current = Date.now(); };
 
-  // Update activity immediately
-  updateLastActive(user.id);
-  touch();
-
-  // Update activity every 2 minutes while user is active
-  const activityInterval = setInterval(() => {
+  // Update activity immediately if visible
+  if (document.visibilityState === 'visible') {
     updateLastActive(user.id);
     touch();
-  }, 2 * 60 * 1000); // 2 minutes
+  }
+
+  let activityInterval: ReturnType<typeof setInterval> | null = null;
+  const startInterval = () => {
+    if (activityInterval) return;
+    activityInterval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return; // skip when hidden
+      updateLastActive(user.id);
+      touch();
+    }, 2 * 60 * 1000); // 2 minutes
+  };
+  const stopInterval = () => {
+    if (activityInterval) {
+      clearInterval(activityInterval);
+      activityInterval = null;
+    }
+  };
+  startInterval();
 
   // Update activity on user interactions (throttled to 60s)
   const handleUserActivity = () => {
@@ -86,18 +99,30 @@ useEffect(() => {
     }
   };
 
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      updateLastActive(user.id);
+      touch();
+      startInterval();
+    } else {
+      stopInterval();
+    }
+  };
+
   // Listen for user activity
   document.addEventListener('mousedown', handleUserActivity);
   document.addEventListener('keydown', handleUserActivity);
   document.addEventListener('scroll', handleUserActivity);
   document.addEventListener('touchstart', handleUserActivity);
+  document.addEventListener('visibilitychange', handleVisibility);
 
   return () => {
-    clearInterval(activityInterval);
+    stopInterval();
     document.removeEventListener('mousedown', handleUserActivity);
     document.removeEventListener('keydown', handleUserActivity);
     document.removeEventListener('scroll', handleUserActivity);
     document.removeEventListener('touchstart', handleUserActivity);
+    document.removeEventListener('visibilitychange', handleVisibility);
   };
 }, [user?.id]);
 

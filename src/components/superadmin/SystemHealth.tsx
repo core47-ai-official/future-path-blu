@@ -25,8 +25,36 @@ export const SystemHealth = () => {
 
   useEffect(() => {
     fetchSystemStats();
-    const interval = setInterval(fetchSystemStats, 60000); // Refresh every minute
-    return () => clearInterval(interval);
+    // Only poll while the tab is visible to avoid wasting Supabase quota in background tabs
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const startPolling = () => {
+      if (interval) return;
+      interval = setInterval(fetchSystemStats, 60000);
+    };
+    const stopPolling = () => {
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchSystemStats(); // catch up on return
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    if (document.visibilityState === 'visible') startPolling();
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      stopPolling();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   const fetchSystemStats = async () => {

@@ -27,6 +27,7 @@ import { formatCurrency } from '@/utils/currencyFormatter';
 import { CourseManagement } from '@/components/superadmin/CourseManagement';
 import { ContentScheduleCalendar } from '@/components/admin/ContentScheduleCalendar';
 import { AtRiskStudents } from '@/components/admin/AtRiskStudents';
+import { logger } from '@/lib/logger';
 export default function AdminDashboard() {
   const [searchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'dashboard';
@@ -144,7 +145,7 @@ function DashboardContent() {
         openTickets: tickets?.length || 0
       });
     } catch (error) {
-      console.error('Error fetching dashboard stats:', error);
+      logger.error('Error fetching dashboard stats:', error);
     } finally {
       setLoading(false);
     }

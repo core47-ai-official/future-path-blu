@@ -257,7 +257,12 @@ const VideoPlayer = () => {
 
     logger.info(`Watch threshold for ${currentVideo.id}: ${thresholdSec}s`);
 
-    const timer = setTimeout(async () => {
+    // Only count time when the tab is visible — pause if user switches away
+    let elapsedMs = 0;
+    let segmentStart = document.visibilityState === 'visible' ? Date.now() : 0;
+    const targetMs = thresholdSec * 1000;
+
+    const markWatched = async () => {
       try {
         await supabase.from('recording_views').upsert({
           user_id: user.id,
@@ -272,11 +277,36 @@ const VideoPlayer = () => {
       } catch (error) {
         logger.error('Error marking video watched:', error);
       }
-    }, thresholdSec * 1000);
+    };
+
+    const tick = () => {
+      if (cancelled) return;
+      if (document.visibilityState === 'visible' && segmentStart > 0) {
+        elapsedMs += Date.now() - segmentStart;
+        segmentStart = Date.now();
+      }
+      if (elapsedMs >= targetMs) {
+        clearInterval(interval);
+        markWatched();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        segmentStart = Date.now();
+      } else if (segmentStart > 0) {
+        elapsedMs += Date.now() - segmentStart;
+        segmentStart = 0;
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    const interval = setInterval(tick, 1000);
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [user?.id, currentVideo?.id, currentVideo?.duration, videoWatched]);
 

@@ -18,6 +18,7 @@ import { ENV_CONFIG } from '@/lib/env-config';
 import { TEXT_CONTENT } from '@/config/text-content';
 import { logUserActivity, ACTIVITY_TYPES } from '@/lib/activity-logger';
 import { LiveChatWidget } from '@/components/LiveChatWidget';
+import { logger } from '@/lib/logger';
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -109,7 +110,7 @@ const Login = () => {
         email
       });
       if (authError) {
-        console.error('Auth error:', authError);
+        logger.error('Auth error:', authError);
 
         // Handle invalid login credentials
         if (authError.message.includes('Invalid login credentials')) {
@@ -158,7 +159,7 @@ const Login = () => {
           role: userRole
         });
         if (!result.success) {
-          console.error('Error creating user:', result.error);
+          logger.error('Error creating user:', result.error);
           const userError = handleApiError(result.error, 'user_creation');
           setLoginError(`Failed to set up your account. ${userError.message}`);
           return;
@@ -221,7 +222,7 @@ const Login = () => {
       });
       navigate('/dashboard');
     } catch (error) {
-      console.error('Login error:', error);
+      logger.error('Login error:', error);
       const userError = errorHandler.handleError(error, 'login', false);
       setLoginError(userError.message);
     } finally {

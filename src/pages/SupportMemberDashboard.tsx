@@ -15,6 +15,7 @@ import { ModulesManagement } from '@/components/superadmin/ModulesManagement';
 import { RecordingsManagement } from '@/components/superadmin/RecordingsManagement';
 import { AssignmentManagement } from '@/components/assignments/AssignmentManagement';
 import { SubmissionsManagement } from '@/components/assignments/SubmissionsManagement';
+import { logger } from '@/lib/logger';
 
 interface DashboardStats {
   totalAdmins: number;
@@ -92,7 +93,7 @@ function SupportMemberDashboardContent() {
         .select('role, lms_status, status');
 
       if (userError) {
-        console.error('Error fetching user data:', userError);
+        logger.error('Error fetching user data:', userError);
         return;
       }
 
@@ -118,7 +119,7 @@ function SupportMemberDashboardContent() {
         totalCourses: courses?.length || 0,
       });
     } catch (error) {
-      console.error('Error fetching dashboard stats:', error);
+      logger.error('Error fetching dashboard stats:', error);
     } finally {
       setLoading(false);
     }

@@ -173,9 +173,10 @@ export const StudentManagement = () => {
       const {
         data,
         error
-      } = await supabase.from('invoices').select('*').order('installment_number', {
-        ascending: true
-      });
+      } = await supabase
+        .from('invoices')
+        .select('id, student_id, installment_number, amount, status, due_date, created_at, first_reminder_sent_at, second_reminder_sent_at')
+        .order('installment_number', { ascending: true });
       if (error) throw error;
 
       // Group invoices by student_id and convert to installment payment format
@@ -245,9 +246,11 @@ export const StudentManagement = () => {
 
       // Fetch users, students, and invoices in parallel
       const [usersRes, studentsRes, invoicesRes] = await Promise.all([
-        supabase.from('users').select('*').in('id', studentUserIds).order('created_at', {
-          ascending: false
-        }), 
+        supabase
+          .from('users')
+          .select('id, full_name, email, phone, role, status, lms_status, lms_user_id, password_display, created_at, last_active_at, fees_structure, fees_overdue, last_invoice_date, last_invoice_sent, fees_due_date, last_suspended_date, created_by')
+          .in('id', studentUserIds)
+          .order('created_at', { ascending: false }),
         supabase.from('students').select('id, user_id, student_id, installment_count, fees_cleared'),
         supabase.from('invoices').select('student_id, status, due_date, amount, created_at')
       ]);
