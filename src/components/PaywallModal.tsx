@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { getCurrencySymbol as getCurrencySymbolUtil } from '@/utils/currencyFormatter';
 import { ENV_CONFIG } from '@/lib/env-config';
+import { logger } from '@/lib/logger';
 interface PaymentMethod {
   type: 'bank_transfer' | 'cod' | 'stripe' | 'custom';
   name: string;
@@ -65,7 +66,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         setCompanyDetails(data);
       }
     } catch (error) {
-      console.error('Error fetching company settings:', error);
+      logger.error('Error fetching company settings:', error);
       
       // Don't show error toast for suspended users or auth/permission errors
       const suspensionError = sessionStorage.getItem('suspension_error');

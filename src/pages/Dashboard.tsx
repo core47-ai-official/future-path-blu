@@ -156,7 +156,7 @@ const Dashboard = ({ user }: { user?: any }) => {
         overallProgress
       });
     } catch (error) {
-      console.error('Error fetching progress data:', error);
+      logger.error('Error fetching progress data:', error);
     }
   };
 
@@ -219,7 +219,7 @@ const Dashboard = ({ user }: { user?: any }) => {
         { title: "First Sale", completed: false, icon: "💰" } // Would need sales data
       ]);
     } catch (error) {
-      console.error('Error fetching milestones:', error);
+      logger.error('Error fetching milestones:', error);
     }
   };
 
@@ -245,7 +245,7 @@ const Dashboard = ({ user }: { user?: any }) => {
         setNextAssignment(pendingAssignments[0]);
       }
     } catch (error) {
-      console.error('Error fetching next assignment:', error);
+      logger.error('Error fetching next assignment:', error);
     }
   };
 

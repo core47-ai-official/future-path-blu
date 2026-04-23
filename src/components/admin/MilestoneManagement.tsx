@@ -15,6 +15,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useMilestones, type Milestone, type MilestoneCategory } from '@/hooks/useMilestones';
 import { safeLogger } from '@/lib/safe-logger';
+import { logger } from '@/lib/logger';
 const MilestoneForm: React.FC<{
   milestone?: Milestone;
   categories: MilestoneCategory[];
@@ -438,7 +439,7 @@ const MilestoneAnalytics: React.FC = () => {
         categoryStats
       });
     } catch (error) {
-      console.error('Error fetching milestone analytics:', error);
+      logger.error('Error fetching milestone analytics:', error);
     } finally {
       setLoading(false);
     }

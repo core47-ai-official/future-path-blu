@@ -8,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Search, Users, UserPlus, UserMinus, Loader2 } from 'lucide-react';
+import { logger } from '@/lib/logger';
 
 interface Student {
   id: string;
@@ -123,7 +124,7 @@ export function BatchStudentAssignment({
       );
       setSelectedStudents(inBatch);
     } catch (error) {
-      console.error('Error fetching students:', error);
+      logger.error('Error fetching students:', error);
       toast({
         title: 'Error',
         description: 'Failed to fetch students',
@@ -208,7 +209,7 @@ export function BatchStudentAssignment({
       onUpdate?.();
       onOpenChange(false);
     } catch (error) {
-      console.error('Error saving assignments:', error);
+      logger.error('Error saving assignments:', error);
       toast({
         title: 'Error',
         description: 'Failed to update student assignments',
