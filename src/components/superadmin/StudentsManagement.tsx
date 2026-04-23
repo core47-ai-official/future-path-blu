@@ -454,15 +454,29 @@ export function StudentsManagement() {
   const fetchStudents = async () => {
     try {
       console.log('[StudentsManagement] fetchStudents: starting');
-      // Fetch student user_ids from user_roles table, then fetch their data
-      const { data: studentRoles, error: rolesError } = await supabase
-        .from('user_roles')
-        .select('user_id')
-        .eq('role', 'student');
-      if (rolesError) throw rolesError;
+      // Resilient lookup: students must be visible whether they're tagged in
+      // the `user_roles` junction table OR have role='student' on the users
+      // table. We union both sources to avoid invisibility from legacy rows
+      // that never got an explicit user_roles entry.
+      const [rolesRes, legacyRes] = await Promise.all([
+        supabase.from('user_roles').select('user_id').eq('role', 'student'),
+        supabase.from('users').select('id').eq('role', 'student'),
+      ]);
+      if (rolesRes.error) throw rolesRes.error;
+      if (legacyRes.error) {
+        console.warn('[StudentsManagement] users.role lookup failed, continuing with user_roles only:', legacyRes.error);
+      }
 
-      const studentUserIds = studentRoles?.map(r => r.user_id) || [];
-      console.log('[StudentsManagement] student role count:', studentUserIds.length);
+      const idSet = new Set<string>();
+      (rolesRes.data || []).forEach((r: any) => r?.user_id && idSet.add(r.user_id));
+      (legacyRes.data || []).forEach((u: any) => u?.id && idSet.add(u.id));
+      const studentUserIds = Array.from(idSet);
+      console.log('[StudentsManagement] student count (union):', {
+        fromUserRoles: rolesRes.data?.length || 0,
+        fromUsersTable: legacyRes.data?.length || 0,
+        unioned: studentUserIds.length,
+      });
+
       if (studentUserIds.length === 0) {
         setStudents([]);
         setTotalStudents(0);
@@ -470,6 +484,23 @@ export function StudentsManagement() {
         setSuspendedStudents(0);
         setOverdueStudents(0);
         return;
+      }
+
+      // Self-heal: backfill missing user_roles rows so future queries see them
+      // immediately. Errors here are non-fatal.
+      const knownRoleIds = new Set((rolesRes.data || []).map((r: any) => r.user_id));
+      const missingRoleIds = studentUserIds.filter(id => !knownRoleIds.has(id));
+      if (missingRoleIds.length > 0) {
+        console.log('[StudentsManagement] backfilling user_roles for', missingRoleIds.length, 'students');
+        supabase
+          .from('user_roles')
+          .upsert(
+            missingRoleIds.map(uid => ({ user_id: uid, role: 'student' as const })),
+            { onConflict: 'user_id,role', ignoreDuplicates: true }
+          )
+          .then(({ error }) => {
+            if (error) console.warn('[StudentsManagement] user_roles backfill failed:', error);
+          });
       }
 
       // Fetch users and their corresponding student records in parallel.
