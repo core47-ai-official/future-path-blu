@@ -453,31 +453,65 @@ export function StudentsManagement() {
   };
   const fetchStudents = async () => {
     try {
-      console.log('[StudentsManagement] fetchStudents: starting');
+      console.log('[StudentsManagement] fetchStudents: starting', {
+        currentUserId: user?.id,
+        currentUserRole: user?.role,
+        currentUserEmail: user?.email,
+      });
       // Resilient lookup: students must be visible whether they're tagged in
       // the `user_roles` junction table OR have role='student' on the users
       // table. We union both sources to avoid invisibility from legacy rows
       // that never got an explicit user_roles entry.
-      const [rolesRes, legacyRes] = await Promise.all([
-        supabase.from('user_roles').select('user_id').eq('role', 'student'),
-        supabase.from('users').select('id').eq('role', 'student'),
+      const [rolesRes, legacyRes, allUsersRes] = await Promise.all([
+        supabase.from('user_roles').select('user_id, role').eq('role', 'student'),
+        supabase.from('users').select('id, role').eq('role', 'student'),
+        // Diagnostic: count all users visible to this caller, broken down by role.
+        // If this returns 0 rows we know RLS is blocking everything.
+        supabase.from('users').select('id, role'),
       ]);
-      if (rolesRes.error) throw rolesRes.error;
-      if (legacyRes.error) {
-        console.warn('[StudentsManagement] users.role lookup failed, continuing with user_roles only:', legacyRes.error);
+      if (rolesRes.error) {
+        console.error('[StudentsManagement] user_roles query error:', rolesRes.error);
       }
+      if (legacyRes.error) {
+        console.warn('[StudentsManagement] users.role lookup failed:', legacyRes.error);
+      }
+      if (allUsersRes.error) {
+        console.error('[StudentsManagement] users (all) query error:', allUsersRes.error);
+      }
+
+      const visibleUsers = allUsersRes.data || [];
+      const roleBreakdown = visibleUsers.reduce<Record<string, number>>((acc, u: any) => {
+        const r = u.role || 'null';
+        acc[r] = (acc[r] || 0) + 1;
+        return acc;
+      }, {});
+      console.log('[StudentsManagement] RLS visibility check:', {
+        totalUsersVisible: visibleUsers.length,
+        roleBreakdown,
+        userRolesStudentRows: rolesRes.data?.length || 0,
+        usersStudentRows: legacyRes.data?.length || 0,
+      });
 
       const idSet = new Set<string>();
       (rolesRes.data || []).forEach((r: any) => r?.user_id && idSet.add(r.user_id));
       (legacyRes.data || []).forEach((u: any) => u?.id && idSet.add(u.id));
       const studentUserIds = Array.from(idSet);
-      console.log('[StudentsManagement] student count (union):', {
-        fromUserRoles: rolesRes.data?.length || 0,
-        fromUsersTable: legacyRes.data?.length || 0,
-        unioned: studentUserIds.length,
-      });
 
       if (studentUserIds.length === 0) {
+        // Surface the underlying reason so the user sees something actionable
+        // instead of a silent empty table.
+        if (visibleUsers.length === 0 && !allUsersRes.error) {
+          toast({
+            title: 'No users visible',
+            description: `RLS may be blocking access. Logged in as ${user?.email || 'unknown'} (${user?.role || 'no role'}).`,
+            variant: 'destructive',
+          });
+        } else if (visibleUsers.length > 0) {
+          toast({
+            title: 'No students found',
+            description: `Database contains ${visibleUsers.length} users but none with role=student. Roles seen: ${Object.keys(roleBreakdown).join(', ') || 'none'}.`,
+          });
+        }
         setStudents([]);
         setTotalStudents(0);
         setActiveStudents(0);
