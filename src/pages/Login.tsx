@@ -18,7 +18,7 @@ import { ENV_CONFIG } from '@/lib/env-config';
 import { TEXT_CONTENT } from '@/config/text-content';
 import { logUserActivity, ACTIVITY_TYPES } from '@/lib/activity-logger';
 import { LiveChatWidget } from '@/components/LiveChatWidget';
-import { logger } from '@/lib/logger';
+
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

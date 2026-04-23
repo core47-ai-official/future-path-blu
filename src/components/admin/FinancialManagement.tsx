@@ -12,6 +12,7 @@ import { DollarSign, TrendingUp, AlertTriangle, Download, Search, CalendarIcon, 
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { formatCurrency } from '@/utils/currencyFormatter';
 
 interface Invoice {
   id: string;
@@ -331,7 +332,7 @@ const getStatusBadge = (status: string) => {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${stats.totalRevenue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{formatCurrency(stats.totalRevenue)}</div>
             <p className="text-xs text-muted-foreground">From paid invoices</p>
           </CardContent>
         </Card>
@@ -342,7 +343,7 @@ const getStatusBadge = (status: string) => {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${stats.pendingAmount.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{formatCurrency(stats.pendingAmount)}</div>
             <p className="text-xs text-muted-foreground">Awaiting payment</p>
           </CardContent>
         </Card>
@@ -353,7 +354,7 @@ const getStatusBadge = (status: string) => {
             <AlertTriangle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">${stats.overdueAmount.toLocaleString()}</div>
+            <div className="text-2xl font-bold text-red-600">{formatCurrency(stats.overdueAmount)}</div>
             <p className="text-xs text-muted-foreground">Requires attention</p>
           </CardContent>
         </Card>
@@ -441,7 +442,7 @@ const getStatusBadge = (status: string) => {
                     )}
                   </TableCell>
                   <TableCell>Installment {invoice.installment_number}</TableCell>
-                  <TableCell>${invoice.amount}</TableCell>
+                  <TableCell>{formatCurrency(invoice.amount)}</TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-1">
                       <span className={invoice.extended_due_date ? 'line-through text-muted-foreground text-xs' : ''}>

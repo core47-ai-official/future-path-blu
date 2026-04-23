@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { logAdminAction, ACTIVITY_TYPES } from '@/lib/activity-logger';
+import { getCurrencySymbol } from '@/utils/currencyFormatter';
 
 interface Course {
   id: string;
@@ -266,7 +267,7 @@ export function StudentAccessManagement({
         p_user_id: studentUserId,
         p_type: 'invoice_issued',
         p_title: 'New Invoice Generated',
-        p_message: `${installments} invoice${installments > 1 ? 's have' : ' has'} been generated for your ${itemType} enrollment: ${itemName}. First installment: $${installmentAmount.toFixed(2)}. Total: $${price.toFixed(2)}.`,
+        p_message: `${installments} invoice${installments > 1 ? 's have' : ' has'} been generated for your ${itemType} enrollment: ${itemName}. First installment: ${getCurrencySymbol()}${installmentAmount.toFixed(2)}. Total: ${getCurrencySymbol()}${price.toFixed(2)}.`,
         p_metadata: {
           invoice_ids: createdInvoices?.map(inv => inv.id),
           total_amount: price,
