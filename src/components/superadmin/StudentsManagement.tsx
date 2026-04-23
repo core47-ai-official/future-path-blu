@@ -442,6 +442,7 @@ export function StudentsManagement() {
   };
   const fetchStudents = async () => {
     try {
+      console.log('[StudentsManagement] fetchStudents: starting');
       // Fetch student user_ids from user_roles table, then fetch their data
       const { data: studentRoles, error: rolesError } = await supabase
         .from('user_roles')
@@ -450,6 +451,7 @@ export function StudentsManagement() {
       if (rolesError) throw rolesError;
 
       const studentUserIds = studentRoles?.map(r => r.user_id) || [];
+      console.log('[StudentsManagement] student role count:', studentUserIds.length);
       if (studentUserIds.length === 0) {
         setStudents([]);
         setTotalStudents(0);
@@ -459,11 +461,18 @@ export function StudentsManagement() {
         return;
       }
 
-      // Fetch users and their corresponding student records in parallel
+      // Fetch users and their corresponding student records in parallel.
+      // NOTE: The embedded `creator:created_by(...)` relationship can hang/fail
+      // when the FK is missing or ambiguous. Fetch creators separately instead.
       const [usersRes, studentsRes] = await Promise.all([
-        supabase.from('users').select('*, creator:created_by(full_name, email)').in('id', studentUserIds).order('created_at', { ascending: false }),
+        supabase.from('users').select('*').in('id', studentUserIds).order('created_at', { ascending: false }),
         supabase.from('students').select('id, user_id, student_id, installment_count')
       ]);
+      console.log('[StudentsManagement] users/students queries done', {
+        usersErr: usersRes.error?.message,
+        studentsErr: studentsRes.error?.message,
+        userCount: usersRes.data?.length,
+      });
       if (usersRes.error) throw usersRes.error;
       if (studentsRes.error) {
         console.warn('Warning fetching students table:', studentsRes.error);
@@ -471,6 +480,29 @@ export function StudentsManagement() {
 
       const usersData = usersRes.data || [];
       const studentsTable = studentsRes.data || [];
+
+      // Resolve creators in a separate, resilient query
+      const creatorIds = Array.from(new Set(
+        usersData.map((u: any) => u.created_by).filter((id: any) => !!id)
+      ));
+      let creatorMap = new Map<string, { full_name: string; email: string }>();
+      if (creatorIds.length > 0) {
+        const { data: creatorsData, error: creatorsErr } = await supabase
+          .from('users')
+          .select('id, full_name, email')
+          .in('id', creatorIds);
+        if (creatorsErr) {
+          console.warn('Warning fetching creators:', creatorsErr);
+        } else {
+          creatorMap = new Map(
+            (creatorsData || []).map((c: any) => [c.id as string, { full_name: c.full_name, email: c.email }])
+          );
+        }
+      }
+      // Attach creator info onto each user object
+      usersData.forEach((u: any) => {
+        u.creator = u.created_by ? (creatorMap.get(u.created_by) || null) : null;
+      });
       const studentIdMap = new Map<string, { student_id: string | null; student_record_id: string | null; installment_count: number | null }>(
         studentsTable.map((s: any) => [s.user_id as string, { student_id: s.student_id as string | null, student_record_id: s.id as string | null, installment_count: (s.installment_count as number | null) ?? null }])
       );
