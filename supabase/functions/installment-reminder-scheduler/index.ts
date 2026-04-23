@@ -629,9 +629,27 @@ serve(async (req) => {
             studentDisplayId
           );
         }
-        // Second reminder — send email BEFORE marking flag (retry-safe)
+        // Second reminder — IDEMPOTENT: claim the flag atomically BEFORE sending email.
         else if (today >= secondReminderDate && !invoice.second_reminder_sent && invoice.first_reminder_sent) {
-          let emailSent = false;
+          const { data: claimed2, error: claimError2 } = await supabaseAdmin
+            .from('invoices')
+            .update({
+              second_reminder_sent: true,
+              second_reminder_sent_at: new Date().toISOString()
+            })
+            .eq('id', invoice.id)
+            .eq('second_reminder_sent', false)
+            .select('id');
+
+          if (claimError2) {
+            console.error(`[Skip] Failed to claim second-reminder flag for invoice ${invoice.id}:`, claimError2.message);
+            continue;
+          }
+          if (!claimed2 || claimed2.length === 0) {
+            console.log(`[Skip] Second reminder for invoice ${invoice.id} already claimed by another run`);
+            continue;
+          }
+
           try {
             const pdfBuffer = await safeGeneratePDF(invoice, currency, companyDetails, paymentMethods, dueDate, studentName, studentEmail);
 
@@ -659,22 +677,10 @@ serve(async (req) => {
               installmentNumber: invoice.installment_number,
               billingCc,
             });
-            emailSent = true;
+            console.log(`Second reminder sent for installment ${invoice.installment_number} to ${studentName}`);
           } catch (emailError) {
             console.error(`[Email FAILED] Second reminder for installment #${invoice.installment_number} to ${studentEmail}:`, emailError.message);
-          }
-
-          if (emailSent) {
-            await supabaseAdmin
-              .from('invoices')
-              .update({ 
-                second_reminder_sent: true,
-                second_reminder_sent_at: new Date().toISOString()
-              })
-              .eq('id', invoice.id);
-            console.log(`Second reminder sent and flagged for installment ${invoice.installment_number} to ${studentName}`);
-          } else {
-            console.warn(`[Retry] Second reminder for installment #${invoice.installment_number} will be retried on next run`);
+            // Note: flag stays set to prevent duplicate sends. Admin can manually resend via the invoice resend UI if needed.
           }
 
           await createInstallmentNotification(
