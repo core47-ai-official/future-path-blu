@@ -152,6 +152,12 @@ export const EnhancedStudentCreationDialog: React.FC<EnhancedStudentCreationDial
 
   const currency = companySettings?.currency || 'PKR'
 
+  const formatBatchStartDate = (dateString?: string | null) => {
+    if (!dateString) return 'N/A'
+    const date = new Date(dateString)
+    return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleDateString()
+  }
+
   // Get selected item's price
   const selectedPrice = useMemo(() => {
     if (formData.enrollment_type === 'course' && formData.course_id) {
@@ -529,7 +535,7 @@ export const EnhancedStudentCreationDialog: React.FC<EnhancedStudentCreationDial
                     <SelectItem value="none">No Batch (Use LMS Access Date)</SelectItem>
                     {batches.map((batch) => (
                       <SelectItem key={batch.id} value={batch.id}>
-                        {batch.name} (Start: {new Date(batch.start_date).toLocaleDateString()})
+                        {batch.name} (Start: {formatBatchStartDate(batch.start_date)})
                       </SelectItem>
                     ))}
                   </SelectContent>

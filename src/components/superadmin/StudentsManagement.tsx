@@ -1094,9 +1094,11 @@ export function StudentsManagement() {
         return 'Unknown';
     }
   };
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString?: string | null) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return 'N/A';
+    return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -2645,12 +2647,17 @@ export function StudentsManagement() {
                                  <span className="text-xs font-medium">{getLMSStatusLabel(student.lms_status)}</span>
                                </div>
                              </Badge>
-                             {scheduledSuspensions.has(student.id) && (
-                               <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 cursor-pointer" onClick={() => handleCancelScheduledSuspension(student)} title={`Scheduled: ${new Date(scheduledSuspensions.get(student.id)!.schedule_suspend_date).toLocaleDateString()}. Click to cancel.`}>
-                                 <Clock className="w-3 h-3 mr-1" />
-                                 <span className="text-xs font-medium">Suspend: {new Date(scheduledSuspensions.get(student.id)!.schedule_suspend_date).toLocaleDateString()}</span>
-                               </Badge>
-                             )}
+                              {(() => {
+                                const scheduled = scheduledSuspensions.get(student.id);
+                                if (!scheduled) return null;
+                                const scheduledDate = formatDate(scheduled.schedule_suspend_date);
+                                return (
+                                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 cursor-pointer" onClick={() => handleCancelScheduledSuspension(student)} title={`Scheduled: ${scheduledDate}. Click to cancel.`}>
+                                    <Clock className="w-3 h-3 mr-1" />
+                                    <span className="text-xs font-medium">Suspend: {scheduledDate}</span>
+                                  </Badge>
+                                );
+                              })()}
                              {!isSupportMember && (() => {
                         const inst = getInstallmentStatus(student);
                         return <Badge className={inst.color}>
@@ -3355,7 +3362,7 @@ export function StudentsManagement() {
                     <SelectItem value="none">No Batch (Use LMS Access Date)</SelectItem>
                     {editBatches.map((batch) => (
                       <SelectItem key={batch.id} value={batch.id}>
-                        {batch.name} (Start: {new Date(batch.start_date).toLocaleDateString()})
+                        {batch.name} (Start: {formatDate(batch.start_date)})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -3437,7 +3444,7 @@ export function StudentsManagement() {
                   <SelectItem value="none">No Batch</SelectItem>
                   {bulkBatches.map((batch) => (
                     <SelectItem key={batch.id} value={batch.id}>
-                      {batch.name} (Start: {new Date(batch.start_date).toLocaleDateString()})
+                      {batch.name} (Start: {formatDate(batch.start_date)})
                     </SelectItem>
                   ))}
                 </SelectContent>
