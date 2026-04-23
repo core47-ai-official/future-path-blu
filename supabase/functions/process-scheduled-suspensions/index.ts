@@ -25,35 +25,52 @@ Deno.serve(async (_req) => {
     let skipped = 0;
 
     for (const entry of dueSuspensions || []) {
-      // Skip if already suspended
+      // IDEMPOTENCY: Atomically claim this scheduled suspension. If another concurrent run
+      // already executed it, claimedRows will be empty and we skip all side-effects (suspend + notify).
+      const { data: claimedRows, error: claimError } = await supabase
+        .from("scheduled_suspensions")
+        .update({ status: "executed", executed_at: new Date().toISOString() })
+        .eq("id", entry.id)
+        .eq("status", "active")
+        .select("id");
+
+      if (claimError) {
+        console.error(`Failed to claim scheduled suspension ${entry.id}:`, claimError);
+        continue;
+      }
+      if (!claimedRows || claimedRows.length === 0) {
+        console.log(`[Skip] Scheduled suspension ${entry.id} already executed by another run`);
+        continue;
+      }
+
+      // Skip suspending if user is already suspended (still mark this row executed above)
       if (entry.users?.lms_status === "suspended") {
-        await supabase
-          .from("scheduled_suspensions")
-          .update({ status: "executed", executed_at: new Date().toISOString() })
-          .eq("id", entry.id);
+        console.log(`[Skip Suspend] User ${entry.user_id} already suspended; suspension entry marked executed`);
         skipped++;
         continue;
       }
 
-      // Suspend the student
-      const { error: suspendError } = await supabase
+      // Atomic suspend — only flips inactive→suspended, prevents duplicate logs/notifications
+      const { data: suspendedUserRows, error: suspendError } = await supabase
         .from("users")
         .update({
           lms_status: "suspended",
           updated_at: new Date().toISOString(),
         })
-        .eq("id", entry.user_id);
+        .eq("id", entry.user_id)
+        .neq("lms_status", "suspended")
+        .select("id");
 
       if (suspendError) {
         console.error(`Error suspending user ${entry.user_id}:`, suspendError);
         continue;
       }
 
-      // Mark as executed
-      await supabase
-        .from("scheduled_suspensions")
-        .update({ status: "executed", executed_at: new Date().toISOString() })
-        .eq("id", entry.id);
+      if (!suspendedUserRows || suspendedUserRows.length === 0) {
+        console.log(`[Skip Suspend] User ${entry.user_id} was suspended between fetch and update`);
+        skipped++;
+        continue;
+      }
 
       // Log to user_activity_logs
       await supabase.from("user_activity_logs").insert({

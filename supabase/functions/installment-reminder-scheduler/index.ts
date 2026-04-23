@@ -308,24 +308,37 @@ serve(async (req) => {
       }
 
       for (const invoice of scheduledInvoices || []) {
-        await supabaseAdmin
+        // IDEMPOTENCY: Atomic status flip — only proceed if WE successfully transitioned scheduled→pending.
+        // If another concurrent run already flipped it, updated rows = 0 and we skip the email entirely.
+        const { data: flipped, error: flipError } = await supabaseAdmin
           .from('invoices')
           .update({ status: 'pending' })
-          .eq('id', invoice.id);
+          .eq('id', invoice.id)
+          .eq('status', 'scheduled')
+          .select('id');
+
+        if (flipError) {
+          console.error(`[Skip] Failed to flip invoice ${invoice.id} to pending:`, flipError.message);
+          continue;
+        }
+        if (!flipped || flipped.length === 0) {
+          console.log(`[Skip] Invoice ${invoice.id} already transitioned by another run — skipping issue email`);
+          continue;
+        }
 
         // Send branded issue email
-        try {
-          const studentEmail = invoice.students.users.email;
-          const studentName = invoice.students.users.full_name;
-          const studentDisplayId = invoice.students.student_id || invoice.students.id;
-          const dueDate = new Date(invoice.extended_due_date || invoice.due_date).toLocaleDateString();
-          const enrollmentName = invoice.course_id
-            ? courseMap.get(invoice.course_id) || 'Course'
-            : invoice.pathway_id
-              ? pathwayMap.get(invoice.pathway_id) || 'Pathway'
-              : 'Enrollment';
-          const invoiceNumber = `INV-${studentDisplayId}-${invoice.installment_number}`;
+        const studentEmail = invoice.students.users.email;
+        const studentName = invoice.students.users.full_name;
+        const studentDisplayId = invoice.students.student_id || invoice.students.id;
+        const dueDate = new Date(invoice.extended_due_date || invoice.due_date).toLocaleDateString();
+        const enrollmentName = invoice.course_id
+          ? courseMap.get(invoice.course_id) || 'Course'
+          : invoice.pathway_id
+            ? pathwayMap.get(invoice.pathway_id) || 'Pathway'
+            : 'Enrollment';
+        const invoiceNumber = `INV-${studentDisplayId}-${invoice.installment_number}`;
 
+        try {
           const pdfBuffer = await safeGeneratePDF(invoice, currency, companyDetails, paymentMethods, dueDate, studentName, studentEmail);
 
           const brandedHtml = generateBrandedInvoiceHtml({
@@ -358,7 +371,7 @@ serve(async (req) => {
             billingCc,
           });
         } catch (emailError) {
-          console.error(`[Email FAILED] Issue email for installment #${invoice.installment_number} to ${invoice.students.users.email}:`, emailError.message);
+          console.error(`[Email FAILED] Issue email for installment #${invoice.installment_number} to ${studentEmail}:`, emailError.message);
         }
 
         await createInstallmentNotification(
@@ -371,7 +384,7 @@ serve(async (req) => {
           studentDisplayId
         );
 
-        console.log(`Issued installment ${invoice.installment_number} for student ${invoice.students.users.full_name}`);
+        console.log(`Issued installment ${invoice.installment_number} for student ${studentName}`);
       }
     }
 
@@ -413,10 +426,22 @@ serve(async (req) => {
 
         // Check if effective due date has passed
         if (today >= effectiveDueDate) {
-          await supabaseAdmin
+          // IDEMPOTENCY: Atomic status flip pending→due. If already flipped by another run, skip the email + suspension entirely.
+          const { data: dueFlipped, error: dueFlipError } = await supabaseAdmin
             .from('invoices')
             .update({ status: 'due' })
-            .eq('id', invoice.id);
+            .eq('id', invoice.id)
+            .eq('status', 'pending')
+            .select('id');
+
+          if (dueFlipError) {
+            console.error(`[Skip] Failed to flip invoice ${invoice.id} to due:`, dueFlipError.message);
+            continue;
+          }
+          if (!dueFlipped || dueFlipped.length === 0) {
+            console.log(`[Skip] Invoice ${invoice.id} already marked due by another run — skipping overdue email + suspension`);
+            continue;
+          }
 
           // Send due/overdue email
           try {
@@ -484,25 +509,29 @@ serve(async (req) => {
             studentDisplayId
           );
 
-          // Suspend LMS access
-          const { error: suspendError } = await supabaseAdmin
+          // IDEMPOTENCY: Only suspend if user is currently active. Atomic update with .neq guard.
+          const { data: suspendedRows, error: suspendError } = await supabaseAdmin
             .from('users')
             .update({ lms_status: 'suspended' })
-            .eq('id', invoice.students.user_id);
+            .eq('id', invoice.students.user_id)
+            .neq('lms_status', 'suspended')
+            .select('id');
 
           if (suspendError) {
             console.error(`Error suspending LMS for user ${invoice.students.user_id}:`, suspendError);
+          } else if (!suspendedRows || suspendedRows.length === 0) {
+            console.log(`[Skip Suspension] User ${invoice.students.user_id} already suspended`);
           } else {
             console.log(`LMS suspended for user ${invoice.students.user_id} due to overdue payment`);
-            
+
             await supabaseAdmin.from('admin_logs').insert({
               entity_type: 'user',
               entity_id: invoice.students.user_id,
               action: 'lms_suspended',
               description: `LMS suspended due to overdue installment #${invoice.installment_number}`,
-              data: { 
+              data: {
                 target_user_id: invoice.students.user_id,
-                invoice_id: invoice.id, 
+                invoice_id: invoice.id,
                 installment_number: invoice.installment_number,
                 amount: invoice.amount,
                 reason: 'Auto-suspended due to non-payment of fees'
@@ -535,9 +564,28 @@ serve(async (req) => {
 
           console.log(`Marked installment ${invoice.installment_number} as due for student ${studentName}`);
         }
-        // First reminder — send email BEFORE marking flag (retry-safe)
+        // First reminder — IDEMPOTENT: claim the flag atomically BEFORE sending email.
+        // If another concurrent run already claimed it, updated rows = 0 and we skip.
         else if (today >= firstReminderDate && !invoice.first_reminder_sent) {
-          let emailSent = false;
+          const { data: claimed, error: claimError } = await supabaseAdmin
+            .from('invoices')
+            .update({
+              first_reminder_sent: true,
+              first_reminder_sent_at: new Date().toISOString()
+            })
+            .eq('id', invoice.id)
+            .eq('first_reminder_sent', false)
+            .select('id');
+
+          if (claimError) {
+            console.error(`[Skip] Failed to claim first-reminder flag for invoice ${invoice.id}:`, claimError.message);
+            continue;
+          }
+          if (!claimed || claimed.length === 0) {
+            console.log(`[Skip] First reminder for invoice ${invoice.id} already claimed by another run`);
+            continue;
+          }
+
           try {
             const pdfBuffer = await safeGeneratePDF(invoice, currency, companyDetails, paymentMethods, dueDate, studentName, studentEmail);
 
@@ -565,23 +613,10 @@ serve(async (req) => {
               installmentNumber: invoice.installment_number,
               billingCc,
             });
-            emailSent = true;
+            console.log(`First reminder sent for installment ${invoice.installment_number} to ${studentName}`);
           } catch (emailError) {
             console.error(`[Email FAILED] First reminder for installment #${invoice.installment_number} to ${studentEmail}:`, emailError.message);
-          }
-
-          // Only mark as sent if email succeeded — allows retry on next run
-          if (emailSent) {
-            await supabaseAdmin
-              .from('invoices')
-              .update({ 
-                first_reminder_sent: true,
-                first_reminder_sent_at: new Date().toISOString()
-              })
-              .eq('id', invoice.id);
-            console.log(`First reminder sent and flagged for installment ${invoice.installment_number} to ${studentName}`);
-          } else {
-            console.warn(`[Retry] First reminder for installment #${invoice.installment_number} will be retried on next run`);
+            // Note: flag stays set to prevent duplicate sends. Admin can manually resend via the invoice resend UI if needed.
           }
 
           await createInstallmentNotification(
@@ -594,9 +629,27 @@ serve(async (req) => {
             studentDisplayId
           );
         }
-        // Second reminder — send email BEFORE marking flag (retry-safe)
+        // Second reminder — IDEMPOTENT: claim the flag atomically BEFORE sending email.
         else if (today >= secondReminderDate && !invoice.second_reminder_sent && invoice.first_reminder_sent) {
-          let emailSent = false;
+          const { data: claimed2, error: claimError2 } = await supabaseAdmin
+            .from('invoices')
+            .update({
+              second_reminder_sent: true,
+              second_reminder_sent_at: new Date().toISOString()
+            })
+            .eq('id', invoice.id)
+            .eq('second_reminder_sent', false)
+            .select('id');
+
+          if (claimError2) {
+            console.error(`[Skip] Failed to claim second-reminder flag for invoice ${invoice.id}:`, claimError2.message);
+            continue;
+          }
+          if (!claimed2 || claimed2.length === 0) {
+            console.log(`[Skip] Second reminder for invoice ${invoice.id} already claimed by another run`);
+            continue;
+          }
+
           try {
             const pdfBuffer = await safeGeneratePDF(invoice, currency, companyDetails, paymentMethods, dueDate, studentName, studentEmail);
 
@@ -624,22 +677,10 @@ serve(async (req) => {
               installmentNumber: invoice.installment_number,
               billingCc,
             });
-            emailSent = true;
+            console.log(`Second reminder sent for installment ${invoice.installment_number} to ${studentName}`);
           } catch (emailError) {
             console.error(`[Email FAILED] Second reminder for installment #${invoice.installment_number} to ${studentEmail}:`, emailError.message);
-          }
-
-          if (emailSent) {
-            await supabaseAdmin
-              .from('invoices')
-              .update({ 
-                second_reminder_sent: true,
-                second_reminder_sent_at: new Date().toISOString()
-              })
-              .eq('id', invoice.id);
-            console.log(`Second reminder sent and flagged for installment ${invoice.installment_number} to ${studentName}`);
-          } else {
-            console.warn(`[Retry] Second reminder for installment #${invoice.installment_number} will be retried on next run`);
+            // Note: flag stays set to prevent duplicate sends. Admin can manually resend via the invoice resend UI if needed.
           }
 
           await createInstallmentNotification(
