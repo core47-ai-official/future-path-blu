@@ -125,7 +125,7 @@ export function detectBusinessContext(message: string): BusinessContextFlags {
   const shopifyFlag = hasShopifyKeywords || (hasGeneralKeywords && hasCurrencyMention);
   const metaFlag = hasMetaAdsKeywords || (hasGeneralKeywords && !hasCurrencyMention);
   
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log('[AI Context Detector]', {
       message: lowerMessage,
       wordCount,

@@ -590,6 +590,12 @@ export function StudentsManagement() {
         const feesStructure = count === 1 ? '1_installment' : count === 2 ? '2_installments' : count === 3 ? '3_installments' : count ? `${count}_installments` : '';
         return {
           ...user,
+          full_name: user.full_name || user.email || 'Unnamed Student',
+          email: user.email || '',
+          created_at: user.created_at || '',
+          last_active_at: user.last_active_at || '',
+          lms_user_id: user.lms_user_id || '',
+          lms_status: user.lms_status || 'inactive',
           student_id: mapEntry?.student_id || '',
           student_record_id: mapEntry?.student_record_id || null,
           phone: user.phone || '',
@@ -632,7 +638,14 @@ export function StudentsManagement() {
 
     // Apply search filter
     if (searchTerm) {
-      filtered = filtered.filter(student => student.student_id?.toLowerCase().includes(searchTerm.toLowerCase()) || student.full_name.toLowerCase().includes(searchTerm.toLowerCase()) || student.email.toLowerCase().includes(searchTerm.toLowerCase()) || student.phone?.toLowerCase().includes(searchTerm.toLowerCase()));
+      const normalizedSearch = searchTerm.toLowerCase();
+      filtered = filtered.filter(student => {
+        const studentId = student.student_id?.toLowerCase?.() || '';
+        const fullName = student.full_name?.toLowerCase?.() || '';
+        const email = student.email?.toLowerCase?.() || '';
+        const phone = student.phone?.toLowerCase?.() || '';
+        return studentId.includes(normalizedSearch) || fullName.includes(normalizedSearch) || email.includes(normalizedSearch) || phone.includes(normalizedSearch);
+      });
     }
 
     // Apply LMS status filter
@@ -756,7 +769,7 @@ export function StudentsManagement() {
         error
       } = await supabase.from('users').update({
         lms_status: 'suspended',
-        last_suspended_date: new Date().toISOString()
+        updated_at: new Date().toISOString()
       }).eq('id', studentId);
       if (error) throw error;
       // Log suspension via handleSuspendAccount
@@ -1894,12 +1907,12 @@ export function StudentsManagement() {
       return;
     }
     try {
-      const updateField = passwordType === 'temp' ? 'temp_password' : 'lms_password';
+      const passwordUpdate = passwordType === 'temp'
+        ? { password_display: newPassword, is_temp_password: true, updated_at: new Date().toISOString() }
+        : { password_display: newPassword, is_temp_password: false, updated_at: new Date().toISOString() };
       const {
         error
-      } = await supabase.from('users').update({
-        [updateField]: newPassword
-      }).eq('id', selectedStudentForPassword.id);
+      } = await supabase.from('users').update(passwordUpdate).eq('id', selectedStudentForPassword.id);
       if (error) throw error;
       toast({
         title: "Success",

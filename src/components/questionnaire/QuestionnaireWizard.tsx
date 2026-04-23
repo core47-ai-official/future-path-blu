@@ -102,7 +102,7 @@ export const QuestionnaireWizard: React.FC<QuestionnaireWizardProps> = ({
 
   // Early return for invalid questions
   if (!questions || !Array.isArray(questions) || questions.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.log('QuestionnaireWizard: Invalid questions data', { 
         questions: questions,
         isArray: Array.isArray(questions),
@@ -125,7 +125,7 @@ export const QuestionnaireWizard: React.FC<QuestionnaireWizardProps> = ({
     );
   }
 
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log('QuestionnaireWizard: Valid questions received', { 
       questionCount: questions.length,
       firstQuestion: questions[0]?.text?.substring(0, 50),

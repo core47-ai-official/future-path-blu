@@ -750,7 +750,7 @@ const Layout = memo(({
   }, [isCourseMenuActive]);
 
   // Optimized logging with error handling and debouncing
-  const logActivityRef = useRef<NodeJS.Timeout>();
+  const logActivityRef = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
     if (user?.id) {
       // Clear any existing timeout

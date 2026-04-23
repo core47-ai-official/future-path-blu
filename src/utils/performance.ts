@@ -7,7 +7,7 @@ export function debounce<T extends (...args: any[]) => any>(
   wait: number,
   immediate = false
 ): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout | null = null;
+  let timeout: ReturnType<typeof setTimeout> | null = null;
   
   return function executedFunction(...args: Parameters<T>) {
     const later = () => {
@@ -160,7 +160,7 @@ export function optimizeImageLoading(img: HTMLImageElement): void {
 // Network request optimization
 export class RequestBatcher {
   private batches: Map<string, any[]> = new Map();
-  private timeouts: Map<string, NodeJS.Timeout> = new Map();
+  private timeouts: Map<string, ReturnType<typeof setTimeout>> = new Map();
   private readonly batchDelay: number;
   
   constructor(batchDelay = 100) {

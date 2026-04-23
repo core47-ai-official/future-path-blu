@@ -67,16 +67,15 @@ const Messages = () => {
       // messages table doesn't exist, use user_activity_logs instead
       const { error } = await supabase
         .from('user_activity_logs')
-        .insert({
+        .insert([{
           user_id: user.id,
           activity_type: 'message_sent',
-          metadata: { 
+          metadata: {
             message: newMessage,
             type: messageType,
             timestamp: new Date().toISOString()
-          },
-          status: 'queued'
-        });
+          }
+        }]);
 
       if (error) throw error;
 

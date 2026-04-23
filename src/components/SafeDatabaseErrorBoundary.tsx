@@ -110,7 +110,7 @@ export class SafeDatabaseErrorBoundary extends Component<Props, State> {
             Try Again
           </Button>
           
-          {process.env.NODE_ENV === 'development' && (
+          {import.meta.env.DEV && (
             <details className="text-xs text-muted-foreground">
               <summary>Error Details (Development)</summary>
               <pre className="mt-2 whitespace-pre-wrap">
