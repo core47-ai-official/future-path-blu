@@ -426,10 +426,22 @@ serve(async (req) => {
 
         // Check if effective due date has passed
         if (today >= effectiveDueDate) {
-          await supabaseAdmin
+          // IDEMPOTENCY: Atomic status flip pending→due. If already flipped by another run, skip the email + suspension entirely.
+          const { data: dueFlipped, error: dueFlipError } = await supabaseAdmin
             .from('invoices')
             .update({ status: 'due' })
-            .eq('id', invoice.id);
+            .eq('id', invoice.id)
+            .eq('status', 'pending')
+            .select('id');
+
+          if (dueFlipError) {
+            console.error(`[Skip] Failed to flip invoice ${invoice.id} to due:`, dueFlipError.message);
+            continue;
+          }
+          if (!dueFlipped || dueFlipped.length === 0) {
+            console.log(`[Skip] Invoice ${invoice.id} already marked due by another run — skipping overdue email + suspension`);
+            continue;
+          }
 
           // Send due/overdue email
           try {
@@ -497,25 +509,29 @@ serve(async (req) => {
             studentDisplayId
           );
 
-          // Suspend LMS access
-          const { error: suspendError } = await supabaseAdmin
+          // IDEMPOTENCY: Only suspend if user is currently active. Atomic update with .neq guard.
+          const { data: suspendedRows, error: suspendError } = await supabaseAdmin
             .from('users')
             .update({ lms_status: 'suspended' })
-            .eq('id', invoice.students.user_id);
+            .eq('id', invoice.students.user_id)
+            .neq('lms_status', 'suspended')
+            .select('id');
 
           if (suspendError) {
             console.error(`Error suspending LMS for user ${invoice.students.user_id}:`, suspendError);
+          } else if (!suspendedRows || suspendedRows.length === 0) {
+            console.log(`[Skip Suspension] User ${invoice.students.user_id} already suspended`);
           } else {
             console.log(`LMS suspended for user ${invoice.students.user_id} due to overdue payment`);
-            
+
             await supabaseAdmin.from('admin_logs').insert({
               entity_type: 'user',
               entity_id: invoice.students.user_id,
               action: 'lms_suspended',
               description: `LMS suspended due to overdue installment #${invoice.installment_number}`,
-              data: { 
+              data: {
                 target_user_id: invoice.students.user_id,
-                invoice_id: invoice.id, 
+                invoice_id: invoice.id,
                 installment_number: invoice.installment_number,
                 amount: invoice.amount,
                 reason: 'Auto-suspended due to non-payment of fees'
