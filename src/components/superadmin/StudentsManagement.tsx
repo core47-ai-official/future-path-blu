@@ -583,17 +583,20 @@ export function StudentsManagement() {
       ));
       let creatorMap = new Map<string, { full_name: string; email: string }>();
       if (creatorIds.length > 0) {
-        const { data: creatorsData, error: creatorsErr } = await supabase
-          .from('users')
-          .select('id, full_name, email')
-          .in('id', creatorIds);
+        const creatorChunks = chunkArray(creatorIds as string[], 100);
+        const creatorResults = await Promise.all(
+          creatorChunks.map(chunk =>
+            supabase.from('users').select('id, full_name, email').in('id', chunk)
+          )
+        );
+        const creatorsData = creatorResults.flatMap(r => r.data || []);
+        const creatorsErr = creatorResults.find(r => r.error)?.error;
         if (creatorsErr) {
           console.warn('Warning fetching creators:', creatorsErr);
-        } else {
-          creatorMap = new Map(
-            (creatorsData || []).map((c: any) => [c.id as string, { full_name: c.full_name, email: c.email }])
-          );
         }
+        creatorMap = new Map(
+          creatorsData.map((c: any) => [c.id as string, { full_name: c.full_name, email: c.email }])
+        );
       }
       // Attach creator info onto each user object
       usersData.forEach((u: any) => {
