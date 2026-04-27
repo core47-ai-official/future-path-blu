@@ -540,16 +540,37 @@ export function StudentsManagement() {
       // Fetch users and their corresponding student records in parallel.
       // NOTE: The embedded `creator:created_by(...)` relationship can hang/fail
       // when the FK is missing or ambiguous. Fetch creators separately instead.
-      const [usersRes, studentsRes] = await Promise.all([
-        supabase.from('users').select('*').in('id', studentUserIds).order('created_at', { ascending: false }),
+      // IMPORTANT: Chunk the .in() call to avoid PostgREST "Bad Request" from
+      // URL length limits when there are hundreds of student IDs.
+      const chunkArray = <T,>(arr: T[], size: number): T[][] => {
+        const out: T[][] = [];
+        for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+        return out;
+      };
+      const idChunks = chunkArray(studentUserIds, 100);
+      const [usersChunkResults, studentsRes] = await Promise.all([
+        Promise.all(
+          idChunks.map(chunk =>
+            supabase.from('users').select('*').in('id', chunk)
+          )
+        ),
         supabase.from('students').select('id, user_id, student_id, installment_count')
       ]);
-      console.log('[StudentsManagement] users/students queries done', {
-        usersErr: usersRes.error?.message,
-        studentsErr: studentsRes.error?.message,
-        userCount: usersRes.data?.length,
+      const usersErrEntry = usersChunkResults.find(r => r.error);
+      const usersData = usersChunkResults.flatMap(r => r.data || []);
+      // Sort newest-first to mimic the previous .order('created_at', desc)
+      usersData.sort((a: any, b: any) => {
+        const at = a?.created_at ? new Date(a.created_at).getTime() : 0;
+        const bt = b?.created_at ? new Date(b.created_at).getTime() : 0;
+        return bt - at;
       });
-      if (usersRes.error) throw usersRes.error;
+      console.log('[StudentsManagement] users/students queries done', {
+        usersErr: usersErrEntry?.error?.message,
+        studentsErr: studentsRes.error?.message,
+        userCount: usersData.length,
+        chunks: idChunks.length,
+      });
+      if (usersErrEntry?.error) throw usersErrEntry.error;
       if (studentsRes.error) {
         console.warn('Warning fetching students table:', studentsRes.error);
       }
