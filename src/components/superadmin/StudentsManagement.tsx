@@ -575,7 +575,6 @@ export function StudentsManagement() {
         console.warn('Warning fetching students table:', studentsRes.error);
       }
 
-      const usersData = usersRes.data || [];
       const studentsTable = studentsRes.data || [];
 
       // Resolve creators in a separate, resilient query
