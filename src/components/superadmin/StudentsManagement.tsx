@@ -540,21 +540,41 @@ export function StudentsManagement() {
       // Fetch users and their corresponding student records in parallel.
       // NOTE: The embedded `creator:created_by(...)` relationship can hang/fail
       // when the FK is missing or ambiguous. Fetch creators separately instead.
-      const [usersRes, studentsRes] = await Promise.all([
-        supabase.from('users').select('*').in('id', studentUserIds).order('created_at', { ascending: false }),
+      // IMPORTANT: Chunk the .in() call to avoid PostgREST "Bad Request" from
+      // URL length limits when there are hundreds of student IDs.
+      const chunkArray = <T,>(arr: T[], size: number): T[][] => {
+        const out: T[][] = [];
+        for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+        return out;
+      };
+      const idChunks = chunkArray(studentUserIds, 100);
+      const [usersChunkResults, studentsRes] = await Promise.all([
+        Promise.all(
+          idChunks.map(chunk =>
+            supabase.from('users').select('*').in('id', chunk)
+          )
+        ),
         supabase.from('students').select('id, user_id, student_id, installment_count')
       ]);
-      console.log('[StudentsManagement] users/students queries done', {
-        usersErr: usersRes.error?.message,
-        studentsErr: studentsRes.error?.message,
-        userCount: usersRes.data?.length,
+      const usersErrEntry = usersChunkResults.find(r => r.error);
+      const usersData = usersChunkResults.flatMap(r => r.data || []);
+      // Sort newest-first to mimic the previous .order('created_at', desc)
+      usersData.sort((a: any, b: any) => {
+        const at = a?.created_at ? new Date(a.created_at).getTime() : 0;
+        const bt = b?.created_at ? new Date(b.created_at).getTime() : 0;
+        return bt - at;
       });
-      if (usersRes.error) throw usersRes.error;
+      console.log('[StudentsManagement] users/students queries done', {
+        usersErr: usersErrEntry?.error?.message,
+        studentsErr: studentsRes.error?.message,
+        userCount: usersData.length,
+        chunks: idChunks.length,
+      });
+      if (usersErrEntry?.error) throw usersErrEntry.error;
       if (studentsRes.error) {
         console.warn('Warning fetching students table:', studentsRes.error);
       }
 
-      const usersData = usersRes.data || [];
       const studentsTable = studentsRes.data || [];
 
       // Resolve creators in a separate, resilient query
@@ -563,17 +583,20 @@ export function StudentsManagement() {
       ));
       let creatorMap = new Map<string, { full_name: string; email: string }>();
       if (creatorIds.length > 0) {
-        const { data: creatorsData, error: creatorsErr } = await supabase
-          .from('users')
-          .select('id, full_name, email')
-          .in('id', creatorIds);
+        const creatorChunks = chunkArray(creatorIds as string[], 100);
+        const creatorResults = await Promise.all(
+          creatorChunks.map(chunk =>
+            supabase.from('users').select('id, full_name, email').in('id', chunk)
+          )
+        );
+        const creatorsData = creatorResults.flatMap(r => r.data || []);
+        const creatorsErr = creatorResults.find(r => r.error)?.error;
         if (creatorsErr) {
           console.warn('Warning fetching creators:', creatorsErr);
-        } else {
-          creatorMap = new Map(
-            (creatorsData || []).map((c: any) => [c.id as string, { full_name: c.full_name, email: c.email }])
-          );
         }
+        creatorMap = new Map(
+          creatorsData.map((c: any) => [c.id as string, { full_name: c.full_name, email: c.email }])
+        );
       }
       // Attach creator info onto each user object
       usersData.forEach((u: any) => {
