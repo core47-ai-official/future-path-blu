@@ -92,11 +92,17 @@ export const useInstallmentOptions = (specificMaxCount?: number) => {
   };
 
   useEffect(() => {
+    // Skip realtime subscription if a specific max count is provided
+    if (specificMaxCount) return;
+
     fetchCompanySettings();
 
-    // Set up real-time listener for company settings changes
+    // Use a unique channel name per hook instance to avoid
+    // "cannot add postgres_changes callbacks after subscribe()" errors
+    // when multiple components mount this hook simultaneously.
+    const channelName = `company-settings-changes-${Math.random().toString(36).slice(2)}`;
     const channel = supabase
-      .channel('company-settings-changes')
+      .channel(channelName)
       .on(
         'postgres_changes',
         {
@@ -104,14 +110,18 @@ export const useInstallmentOptions = (specificMaxCount?: number) => {
           schema: 'public',
           table: 'company_settings'
         },
-        (payload) => {
-          if (payload.new && payload.new.maximum_installment_count !== maxCount) {
-            const newCount = payload.new.maximum_installment_count;
-            setMaxCount(newCount);
-            setOptions(generateOptions(newCount));
-            toast({
-              title: "Installment options updated",
-              description: "Options updated to match new company settings.",
+        (payload: any) => {
+          const newCount = payload?.new?.maximum_installment_count;
+          if (newCount && typeof newCount === 'number') {
+            setMaxCount((prev) => {
+              if (prev !== newCount) {
+                setOptions(generateOptions(newCount));
+                toast({
+                  title: "Installment options updated",
+                  description: "Options updated to match new company settings.",
+                });
+              }
+              return newCount;
             });
           }
         }
@@ -121,7 +131,8 @@ export const useInstallmentOptions = (specificMaxCount?: number) => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [maxCount, toast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specificMaxCount]);
 
   return {
     options,
